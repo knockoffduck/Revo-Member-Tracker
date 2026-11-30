@@ -227,16 +227,72 @@ const getLatestSnapshot = async (): Promise<Snapshot> => {
 /** Minutes without a new reading before the site stops calling the numbers live. */
 export const STALE_AFTER_MINUTES = Number(process.env.STALE_AFTER_MINUTES ?? 20);
 
+/**
+ * Revo's own member-counter portal — the page the scraper reads. When it goes
+ * away, every gym reading stops at once, so it is the thing worth naming in
+ * the outage notice.
+ */
+const OFFICIAL_COUNTER_URL = "https://revocentral.revofitness.com.au/portal/club-counter.php";
+
+/** How often the site re-tests Revo's counter while readings are paused. */
+export const UPSTREAM_RECHECK_MINUTES = 30;
+
+export type UpstreamStatus = {
+    /** False when the portal is unreachable or no longer serves the counter. */
+    reachable: boolean;
+    /** ISO timestamp of the last check, so the notice can be honest about it. */
+    checkedAt: string;
+};
+
 export type DataFreshness = {
     /** Timestamp of the newest reading, as PocketBase stores it. */
     updatedAt: string | null;
     ageMinutes: number;
     stale: boolean;
+    /** Only probed while stale — null the rest of the time. */
+    upstream: UpstreamStatus | null;
 };
 
 /** PocketBase returns "2026-10-27 04:15:00.123Z"; V8 wants the T. */
 const parsePbTimestamp = (value: string): number =>
     new Date(value.replace(" ", "T")).getTime();
+
+const probeUpstream = async (): Promise<UpstreamStatus> => {
+    const checkedAt = new Date().toISOString();
+
+    try {
+        const response = await fetch(OFFICIAL_COUNTER_URL, {
+            redirect: "follow",
+            cache: "no-store",
+            signal: AbortSignal.timeout(8000),
+            headers: {
+                accept: "text/html,application/xhtml+xml",
+                "user-agent":
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15",
+            },
+        });
+        const body = await response.text();
+
+        // The portal answers 200 with an "404 Error." page once the counter is
+        // withdrawn, so the status code alone is not a health signal.
+        return { reachable: response.ok && !/404 Error/i.test(body), checkedAt };
+    } catch {
+        // Unreachable host, expired certificate or a timeout all mean the same
+        // thing for us: the official counter is not answering.
+        return { reachable: false, checkedAt };
+    }
+};
+
+/**
+ * Re-checks Revo's counter at most once every UPSTREAM_RECHECK_MINUTES. The
+ * cache is what keeps an outage page from hammering a portal that is already
+ * broken, while still noticing on its own when the counter comes back.
+ */
+const getUpstreamStatus = unstable_cache(
+    probeUpstream,
+    ["official-counter-status"],
+    { revalidate: UPSTREAM_RECHECK_MINUTES * 60 },
+);
 
 /**
  * How old the newest reading is. A failed lookup reports fresh rather than
@@ -247,14 +303,21 @@ export const getDataFreshness = async (): Promise<DataFreshness> => {
         const { timestamp } = await getLatestSnapshot();
         const updatedAt = parsePbTimestamp(timestamp);
         if (!Number.isFinite(updatedAt)) {
-            return { updatedAt: null, ageMinutes: 0, stale: false };
+            return { updatedAt: null, ageMinutes: 0, stale: false, upstream: null };
         }
 
         const ageMinutes = Math.max(0, Math.floor((Date.now() - updatedAt) / 60000));
-        return { updatedAt: timestamp, ageMinutes, stale: ageMinutes >= STALE_AFTER_MINUTES };
+        const stale = ageMinutes >= STALE_AFTER_MINUTES;
+
+        return {
+            updatedAt: timestamp,
+            ageMinutes,
+            stale,
+            upstream: stale ? await getUpstreamStatus() : null,
+        };
     } catch (error) {
         console.error("Could not determine data freshness:", error);
-        return { updatedAt: null, ageMinutes: 0, stale: false };
+        return { updatedAt: null, ageMinutes: 0, stale: false, upstream: null };
     }
 };
 

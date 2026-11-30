@@ -19,6 +19,10 @@ export function formatFreshnessAge(ageMinutes: number): string {
  * Shown when the newest reading is older than STALE_AFTER_MINUTES. Without it
  * the site keeps saying "live" through an outage, which is how a 38-hour gap
  * went unnoticed.
+ *
+ * `freshness.upstream` says whether Revo's own counter answered on the last
+ * 30-minute check, so the notice can name the actual cause instead of blaming
+ * "the data" in general.
  */
 export default function StaleDataBanner({
   freshness,
@@ -29,21 +33,27 @@ export default function StaleDataBanner({
 }) {
   if (!freshness.stale) return null;
 
+  const upstreamDown = freshness.upstream?.reachable === false;
+  const age = formatFreshnessAge(freshness.ageMinutes);
+
   return (
     <div className={className}>
-      <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-left">
+      <div
+        role="status"
+        className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-left"
+      >
         <AlertTriangle
           className="mt-0.5 h-4 w-4 shrink-0 text-amber-800 dark:text-amber-400"
           aria-hidden="true"
         />
         <div className="space-y-1">
           <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
-            Live counts are paused
+            {upstreamDown ? "Revo's official counter is down" : "Live counts are paused"}
           </p>
           <p className="text-sm leading-relaxed text-amber-900/90 dark:text-amber-200/80">
-            The Revo counter last reported {formatFreshnessAge(freshness.ageMinutes)}.
-            What you see is the most recent reading it gave us, not the crowd
-            right now.
+            {upstreamDown
+              ? `Revo's member counter portal stopped answering, so no new readings are arriving. The numbers below are from ${age} — the last ones it sent us — and not the crowd right now. We check again every 30 minutes and switch back to live counts automatically as soon as it recovers.`
+              : `The last reading arrived ${age}, so the numbers below are the most recent we have rather than the crowd right now. We retry every 30 minutes and switch back to live counts automatically when readings resume.`}
           </p>
         </div>
       </div>
