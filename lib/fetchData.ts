@@ -271,11 +271,12 @@ const probeUpstream = async (): Promise<UpstreamStatus> => {
                     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15",
             },
         });
-        const body = await response.text();
 
-        // The portal answers 200 with an "404 Error." page once the counter is
-        // withdrawn, so the status code alone is not a health signal.
-        return { reachable: response.ok && !/404 Error/i.test(body), checkedAt };
+        // The portal serves its "404 Error." page to anonymous requests even
+        // while the scraper's authenticated session is reading fine, so a 4xx
+        // is normal. Only a transport failure or a server error means Revo
+        // itself is down.
+        return { reachable: response.status < 500, checkedAt };
     } catch {
         // Unreachable host, expired certificate or a timeout all mean the same
         // thing for us: the official counter is not answering.
