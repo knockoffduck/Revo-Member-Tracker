@@ -7,6 +7,7 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
+  ReferenceArea,
   ReferenceDot,
   ReferenceLine,
   XAxis,
@@ -180,6 +181,10 @@ type ChartProps = {
   countLabel?: string;
   insight?: string | null;
   live?: boolean;
+  /** Typical quietest hour ("HH:MM" start/end), shaded on the chart. */
+  quietWindow?: { start: string; end: string } | null;
+  /** Plain-words quiet/peak summary shown under the chart for everyone. */
+  quietSummary?: string | null;
 };
 
 export default function Chart({
@@ -191,6 +196,8 @@ export default function Chart({
   countLabel = "Live Count",
   insight,
   live = true,
+  quietWindow = null,
+  quietSummary = null,
 }: ChartProps) {
   const chartData = React.useMemo(() => buildTimeline(data, trendData), [data, trendData]);
 
@@ -222,6 +229,28 @@ export default function Chart({
   }, [chartData, isWide]);
 
   const hasCurrentData = data.length > 0;
+  // A future typical day has no readings yet, but the trend curve alone is
+  // still worth drawing: dashed average only, nothing claimed as actual.
+  const hasAnyData = hasCurrentData || trendData.length > 0;
+
+  const quietArea = React.useMemo(() => {
+    if (!quietWindow) return null;
+    const startPoint = chartData.find((point) => point.key === quietWindow.start);
+    const endPoint =
+      chartData.find((point) => point.key === quietWindow.end) ??
+      chartData[chartData.length - 1];
+    if (!startPoint || !endPoint || startPoint.at === endPoint.at) return null;
+    return { x1: startPoint.at, x2: endPoint.at };
+  }, [chartData, quietWindow]);
+
+  const hasGaps = React.useMemo(() => {
+    if (lastRecordedIndex < 0) return false;
+    const firstIndex = chartData.findIndex((point) => point.count != null);
+    if (firstIndex < 0) return false;
+    return chartData
+      .slice(firstIndex, lastRecordedIndex + 1)
+      .some((point) => point.count == null);
+  }, [chartData, lastRecordedIndex]);
   const formattedCurrentCount =
     typeof currentCount === "number"
       ? new Intl.NumberFormat("en-AU").format(currentCount)
@@ -230,7 +259,11 @@ export default function Chart({
   // Screen-reader summary of the same series the chart draws.
   const chartSummary = React.useMemo(() => {
     const recorded = chartData.filter((point) => typeof point.count === "number");
-    if (recorded.length === 0) return "No readings recorded for this day.";
+    if (recorded.length === 0) {
+      return trendData.length > 0
+        ? `${description}. No readings recorded for this day yet. The dashed line is the typical average for this weekday.`
+        : "No readings recorded for this day.";
+    }
 
     const counts = recorded.map((point) => point.count as number);
     const peak = Math.max(...counts);
@@ -238,14 +271,14 @@ export default function Chart({
     const last = formatTimeLabel(recorded[recorded.length - 1].at, true);
 
     return `${description}. ${recorded.length} readings from ${first} to ${last}. Peak ${peak} members. The dashed line is the typical average for this weekday.`;
-  }, [chartData, description]);
+  }, [chartData, description, trendData.length]);
 
   return (
     <Card className="w-full overflow-hidden">
       <CardHeader className="gap-4 border-b px-4 py-4 sm:px-6 sm:py-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="grid flex-1 gap-1 text-left">
-            <CardTitle className="text-2xl sm:text-xl">Member Count</CardTitle>
+            <CardTitle className="text-xl">Member Count</CardTitle>
             <CardDescription className="max-w-[28rem] text-sm leading-relaxed">
               {description}
             </CardDescription>
@@ -255,11 +288,11 @@ export default function Chart({
           </div>
           <div className="flex shrink-0 items-center gap-2 self-start sm:flex-col sm:items-end sm:gap-1">
             {formattedCurrentCount ? (
-              <div className="hidden rounded-lg border border-border/70 bg-muted/20 px-4 py-3 text-left sm:block sm:min-w-[8.5rem] sm:text-right">
+              <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2 text-left sm:min-w-[8.5rem] sm:px-4 sm:py-3 sm:text-right">
                 <p className="text-[0.7rem] font-medium uppercase tracking-[0.22em] text-muted-foreground/80">
                   {countLabel}
                 </p>
-                <p className="mt-1 text-4xl font-semibold leading-none tracking-tight">
+                <p className="mt-1 text-2xl font-semibold leading-none tracking-tight sm:text-4xl">
                   {formattedCurrentCount}
                 </p>
               </div>
@@ -269,7 +302,7 @@ export default function Chart({
         </div>
       </CardHeader>
       <CardContent className="px-3 pb-4 pt-4 sm:px-6 sm:pb-6 sm:pt-6">
-        {hasCurrentData ? (
+        {hasAnyData ? (
           <>
             {/* The chart is an SVG with no text, so the same numbers are
                 offered as a summary plus a table for screen readers. */}
@@ -357,6 +390,16 @@ export default function Chart({
                   }
                 />
 
+                {quietArea ? (
+                  <ReferenceArea
+                    x1={quietArea.x1}
+                    x2={quietArea.x2}
+                    fill="hsl(var(--chart-2))"
+                    fillOpacity={0.14}
+                    stroke="none"
+                  />
+                ) : null}
+
                 {/* Everything after the last reading is expectation, not fact. */}
                 {isInProgress && lastRecorded ? (
                   <ReferenceLine
@@ -372,8 +415,8 @@ export default function Chart({
                   type="monotone"
                   name="Average"
                   stroke="var(--color-average)"
-                  strokeOpacity={0.42}
-                  strokeWidth={1.5}
+                  strokeOpacity={0.7}
+                  strokeWidth={1.75}
                   strokeDasharray="3 5"
                   dot={false}
                   activeDot={{ r: 3, fill: "hsl(var(--muted-foreground))", stroke: "none" }}
@@ -431,7 +474,27 @@ export default function Chart({
                   Now
                 </span>
               ) : null}
+              {quietArea ? (
+                <span className="flex items-center gap-2">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px] bg-emerald-500/40" />
+                  Usually quietest
+                </span>
+              ) : null}
             </div>
+
+            {quietSummary ? (
+              <p className="mt-2 text-center text-sm text-muted-foreground">{quietSummary}</p>
+            ) : null}
+            {hasGaps ? (
+              <p className="mt-1 text-center text-xs text-muted-foreground">
+                Gaps in today&apos;s line mean no reading was recorded then.
+              </p>
+            ) : null}
+            {!hasCurrentData && trendData.length > 0 ? (
+              <p className="mt-1 text-center text-xs text-muted-foreground">
+                No readings for this day yet. The dashed line is typical for this weekday.
+              </p>
+            ) : null}
           </>
         ) : (
           <div className="flex h-[230px] items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 px-6 text-center sm:h-[260px]">

@@ -18,7 +18,7 @@ const Chart = dynamic(() => import("@/app/components/Chart"), {
         </div>
       </CardHeader>
       <CardContent className="px-3 pb-4 pt-4 sm:px-6 sm:pb-6 sm:pt-6">
-        <Skeleton className="h-[220px] w-full bg-primary/20 sm:h-[250px]" />
+        <Skeleton className="h-[230px] w-full bg-primary/20 sm:h-[260px]" />
       </CardContent>
     </Card>
   ),
@@ -33,6 +33,8 @@ type DeferredGymChartProps = {
   countLabel?: string;
   insight?: string | null;
   live?: boolean;
+  quietWindow?: { start: string; end: string } | null;
+  quietSummary?: string | null;
 };
 
 export default function DeferredGymChart(props: DeferredGymChartProps) {

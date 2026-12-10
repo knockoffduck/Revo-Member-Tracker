@@ -9,6 +9,8 @@ import { useMemo, useState, useEffect, useRef } from "react";
 import { Search, ChevronDown, ArrowUp, ArrowDown, SlidersHorizontal } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFavorites } from "./useFavorites";
+import RefreshButton from "@/app/components/RefreshButton";
+import { getPostcodeCoordinates } from "@/lib/postcodeData";
 
 type SortDropdownProps = {
   label: string;
@@ -159,13 +161,32 @@ export default function GymList({
   }, [columns]);
 
   const sortKey = (searchParams.get("sort") as SortKey) || "percentage";
-  const sortDirection = (searchParams.get("order") as "asc" | "desc") || "desc";
+  // Quietest first by default: ascending occupancy answers the main job.
+  const sortDirection = (searchParams.get("order") as "asc" | "desc") || "asc";
   const showAllParam = searchParams.get("showAll") === "true";
   const selectedState = searchParams.get("state") || "All States";
+  const quietOnly = searchParams.get("quiet") === "1";
 
   const isShowingFavorites = hasGymPreferences ? !showAllParam : showFavoritesLocal;
   const activeFilterCount =
-    (selectedState !== "All States" ? 1 : 0) + (isShowingFavorites ? 1 : 0);
+    (selectedState !== "All States" ? 1 : 0) + (isShowingFavorites ? 1 : 0) + (quietOnly ? 1 : 0);
+
+  // Keep the numbers moving while the list is open. The server snapshot
+  // cache expires every minute, so a plain refresh picks up new scrapes
+  // without busting caches on every tick. Paused while the tab is hidden.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [router]);
+
+  const handleToggleQuiet = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (quietOnly) params.delete("quiet");
+    else params.set("quiet", "1");
+    router.replace(`?${params.toString()}`, { scroll: false });
+  };
 
   const handleToggleFavorites = () => {
     const newIsShowingFavorites = !isShowingFavorites;
@@ -214,8 +235,10 @@ export default function GymList({
     let newDirection: "asc" | "desc" = "asc";
 
     if (key !== sortKey) {
-      if (key === "gymName") newDirection = "asc";
-      else if (key === "perRack") newDirection = "asc";
+      // Outcome sorts default to their useful end: quietest, fewest per
+      // rack, fewest members. Facility sorts default to biggest first.
+      if (key === "gymName" || key === "percentage" || key === "perRack" || key === "count")
+        newDirection = "asc";
       else newDirection = "desc";
     } else {
       newDirection = sortDirection === "asc" ? "desc" : "asc";
@@ -254,9 +277,18 @@ export default function GymList({
     let gyms = Array.isArray(gymResponse.data) ? [...gymResponse.data] : [];
 
     if (localSearchQuery) {
-      gyms = gyms.filter((gym: Gym) =>
-        gym.gymName.toLowerCase().includes(localSearchQuery.toLowerCase()),
-      );
+      const needle = localSearchQuery.toLowerCase();
+      gyms = gyms.filter((gym: Gym) => {
+        const suburb = gym.postcode ? getPostcodeCoordinates(gym.postcode)?.suburb ?? "" : "";
+        return [gym.gymName, gym.state, gym.address, String(gym.postcode), suburb]
+          .join(" ")
+          .toLowerCase()
+          .includes(needle);
+      });
+    }
+
+    if (quietOnly) {
+      gyms = gyms.filter((gym) => gym.percentage != null && gym.percentage < 30);
     }
 
     if (selectedState && selectedState !== "All States") {
@@ -268,7 +300,7 @@ export default function GymList({
     }
 
     return gyms;
-  }, [gymResponse.data, localSearchQuery, selectedState, hasGymPreferences, showFavoritesLocal, favorites]);
+  }, [gymResponse.data, localSearchQuery, selectedState, hasGymPreferences, showFavoritesLocal, favorites, quietOnly]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -316,6 +348,29 @@ export default function GymList({
           aria-hidden="true"
           className={`inline-block h-5 w-5 transform rounded-full bg-background shadow transition-transform ${
             isShowingFavorites ? "translate-x-5" : "translate-x-0"
+          }`}
+        />
+      </button>
+    </label>
+  );
+
+  const quietToggle = (
+    <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+      <span>Quiet only</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={quietOnly}
+        aria-label="Show quiet gyms only"
+        onClick={handleToggleQuiet}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors ${
+          quietOnly ? "bg-primary" : "bg-input"
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`inline-block h-5 w-5 transform rounded-full bg-background shadow transition-transform ${
+            quietOnly ? "translate-x-5" : "translate-x-0"
           }`}
         />
       </button>
@@ -378,7 +433,7 @@ export default function GymList({
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Gyms</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {processedGyms.length === totalGyms
-                ? `${totalGyms} Revo locations, ${
+                ? `${totalGyms} Revo locations, quietest first, ${
                     freshness?.stale
                       ? `last updated ${formatFreshnessAge(freshness.ageMinutes)}`
                       : "live"
@@ -386,6 +441,7 @@ export default function GymList({
                 : `${processedGyms.length} of ${totalGyms} locations`}
             </p>
           </div>
+          <RefreshButton />
         </header>
 
         {freshness ? <StaleDataBanner freshness={freshness} className="mb-5" /> : null}
@@ -397,7 +453,7 @@ export default function GymList({
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} aria-hidden="true" />
               <input
                 type="search"
-                placeholder="Search gyms"
+                placeholder="Search suburb, postcode or gym"
                 aria-label="Search locations"
                 className="h-11 w-full rounded-xl border border-input bg-background pl-10 pr-4 text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring"
                 value={localSearchQuery}
@@ -438,6 +494,7 @@ export default function GymList({
               containerRef={dropdownRef}
             />
             {stateSelect}
+            {quietToggle}
             {layoutSelect}
             <div className="sm:hidden">{favoritesToggle}</div>
           </div>
@@ -462,8 +519,8 @@ export default function GymList({
             <p className="text-lg font-medium text-foreground">No gyms found</p>
             <p className="mt-1 max-w-xs text-sm">
               {localSearchQuery
-                ? `Nothing matches "${localSearchQuery}". Try a different name.`
-                : "Try clearing the state filter or turning off favourites."}
+                ? `Nothing matches "${localSearchQuery}". Try a suburb, postcode or different name.`
+                : "Try clearing the state filter or turning off quiet only."}
             </p>
             {(localSearchQuery || activeFilterCount > 0) && (
               <button
@@ -471,7 +528,9 @@ export default function GymList({
                 onClick={() => {
                   setLocalSearchQuery("");
                   setShowFavoritesLocal(false);
-                  router.replace("?", { scroll: false });
+                  // showAll=true matters: a bare "?" re-applies the
+                  // signed-in favourites default and restores the filter.
+                  router.replace("?showAll=true", { scroll: false });
                 }}
                 className="mt-4 h-11 rounded-lg border border-input px-4 text-sm font-medium text-foreground hover:bg-muted/50"
               >

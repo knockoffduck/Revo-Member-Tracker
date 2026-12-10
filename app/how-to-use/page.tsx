@@ -119,6 +119,22 @@ export default function HowToUsePage() {
                     </p>
                 </section>
 
+                {/* Chart Reading Guide */}
+                <section className="space-y-6">
+                    <h2 className="text-2xl font-bold border-b pb-2">Reading the Chart and Finding a Quiet Time</h2>
+                    <div className="space-y-4 text-muted-foreground leading-relaxed">
+                        <p>
+                            The verdict at the top of each gym page does the maths for you: go now, wait, or avoid the typical peak. Under it, the chart shows the solid line as today&apos;s actual readings and the dashed line as a typical day like this one. Gaps in the solid line mean no reading was recorded then.
+                        </p>
+                        <p>
+                            The shaded band marks the usually quietest hour, and the sentence under the chart names the typical quiet and peak windows in words. Use the arrows beside the date to look at other days, including tomorrow and the next week, which show the typical pattern for that weekday. The week planner under the chart summarises all seven days: tap any day to open it.
+                        </p>
+                        <p>
+                            The <strong>% full</strong> on each card is occupancy against an estimated capacity worked out from gym size. The gyms list opens quietest first, and Quiet only hides everything at Moderate or Busy.
+                        </p>
+                    </div>
+                </section>
+
                 <div className="flex justify-center pt-8">
                     <Link href="/gyms">
                         <Button size="lg">Find a Gym</Button>

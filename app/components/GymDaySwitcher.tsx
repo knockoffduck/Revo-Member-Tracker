@@ -22,6 +22,10 @@ export default function GymDaySwitcher({
   const previousDate = selectedDay.subtract(1, "day").format("YYYY-MM-DD");
   const nextDate = selectedDay.add(1, "day").format("YYYY-MM-DD");
   const isToday = selectedDate === todayDate;
+  // Future days show the typical weekday curve, up to a week ahead.
+  const maxPlannableDate = dayjs(`${todayDate}T00:00:00`).add(7, "day").format("YYYY-MM-DD");
+  const nextDisabled = selectedDate >= maxPlannableDate;
+  const isFuture = selectedDate > todayDate;
 
   const buildHref = (date: string) =>
     `/gyms/${encodeURIComponent(gymName)}?date=${date}`;
@@ -47,7 +51,11 @@ export default function GymDaySwitcher({
           {isToday ? "Today" : selectedDay.format("ddd, D MMM YYYY")}
         </p>
         <p className="truncate text-[11px] text-muted-foreground">
-          {isToday ? `${selectedDay.format("D MMM YYYY")} · times in ${timezone}` : `Times in ${timezone}`}
+          {isFuture
+            ? `Typical ${selectedDay.format("dddd").toLowerCase()} · times in ${timezone}`
+            : isToday
+              ? `${selectedDay.format("D MMM YYYY")} · times in ${timezone}`
+              : `Times in ${timezone}`}
         </p>
       </div>
 
@@ -67,9 +75,9 @@ export default function GymDaySwitcher({
         <Link
           href={buildHref(nextDate)}
           scroll={false}
-          className={cn(arrowClass, isToday && "pointer-events-none opacity-40")}
-          aria-disabled={isToday}
-          tabIndex={isToday ? -1 : undefined}
+          className={cn(arrowClass, nextDisabled && "pointer-events-none opacity-40")}
+          aria-disabled={nextDisabled}
+          tabIndex={nextDisabled ? -1 : undefined}
           aria-label={`View ${selectedDay.add(1, "day").format("D MMMM YYYY")}`}
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />

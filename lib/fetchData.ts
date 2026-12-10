@@ -50,9 +50,13 @@ export const resolveGymDate = (timezone: string, date?: string) => {
 
     const requestedDay = dayjs.tz(date, DATE_FORMAT, timezone).startOf("day");
 
-    if (requestedDay.isAfter(todayInGymTz)) {
+    // Future dates are allowed up to a week ahead: they have no actual
+    // readings, but the weekday trend curve can answer "what is a typical
+    // Tuesday like?". Anything further out clamps to that week boundary.
+    const maxPlannableDay = todayInGymTz.add(7, "day");
+    if (requestedDay.isAfter(maxPlannableDay)) {
         return {
-            selectedDay: todayInGymTz,
+            selectedDay: maxPlannableDay,
             today: todayInGymTz.format(DATE_FORMAT),
         };
     }
@@ -105,12 +109,18 @@ const mapGym = (record: PbRecord, meta?: GymMeta | null): Gym => ({
     count: Number(record.count ?? 0),
     ratio: Number(record.ratio ?? 0),
     gymName: String(record.gym_name ?? record.name ?? ""),
-    percentage: Number(record.percentage ?? 0),
+    // Keep null as null: a missing percentage is unknown, not 0% (quiet).
+    percentage:
+        record.percentage == null || record.percentage === ""
+            ? null
+            : Number(record.percentage),
     gymId: String(record.gym_id ?? record.id),
     areaSize: meta?.areaSize ?? 0,
     state: meta?.state ?? "",
     timezone: meta?.timezone ?? "Australia/Perth",
     squatRacks: meta?.squatRacks ?? 0,
+    postcode: meta?.postcode ?? 0,
+    address: meta?.address ?? "",
 });
 
 /**
@@ -370,7 +380,9 @@ export const getGyms = async (
         } else if (sort.key === "rackAmount") {
             latestData.sort((a, b) => direction * (a.squatRacks - b.squatRacks));
         } else {
-            latestData.sort((a, b) => direction * (a.percentage - b.percentage));
+            // Unknown percentage sorts last in both directions, never as 0%.
+            const pct = (gym: Gym) => gym.percentage ?? (direction === 1 ? 101 : -1);
+            latestData.sort((a, b) => direction * (pct(a) - pct(b)));
         }
 
         if (sort.key === "perRack") {

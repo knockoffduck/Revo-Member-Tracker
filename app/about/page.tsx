@@ -93,7 +93,7 @@ export default function AboutPage() {
           </p>
           <ul className="list-disc list-inside space-y-2 text-muted-foreground ml-4">
             <li><strong>Favorites List:</strong> Save your local gyms for quick access.</li>
-            <li><strong>Historical Trends:</strong> (Coming Soon) See past data to predict future crowds.</li>
+            <li><strong>Historical Trends:</strong> Live readings against the typical pattern for this weekday, typical quiet and peak hours, and a week planner on every gym page.</li>
             <li><strong>Cross-Device Sync:</strong> Your preferences follow you everywhere.</li>
           </ul>
         </section>

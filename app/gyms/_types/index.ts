@@ -4,12 +4,15 @@ export type Gym = {
 	count: number;
 	ratio: number;
 	gymName: string;
-	percentage: number;
+	/** Null when the latest reading has no percentage: unknown, not quiet. */
+	percentage: number | null;
 	gymId: string;
 	areaSize: number;
 	state: string;
 	timezone: string;
 	squatRacks: number;
+	postcode: number;
+	address: string;
 };
 
 export type GymResponse = {
@@ -26,11 +29,11 @@ export type SortOption = {
 };
 
 export const SORT_OPTIONS: SortOption[] = [
-	{ key: "percentage", label: "Crowd Percentage", section: "occupancy" },
-	{ key: "perRack", label: "Rack Ratio", section: "occupancy" },
-	{ key: "count", label: "Members", section: "occupancy" },
-	{ key: "areaSize", label: "Size", section: "facilities" },
-	{ key: "rackAmount", label: "Racks", section: "facilities" },
+	{ key: "percentage", label: "Crowd level (% full)", section: "occupancy" },
+	{ key: "perRack", label: "Members per rack", section: "occupancy" },
+	{ key: "count", label: "Members now", section: "occupancy" },
+	{ key: "areaSize", label: "Gym size", section: "facilities" },
+	{ key: "rackAmount", label: "Squat racks", section: "facilities" },
 	{ key: "gymName", label: "Name", section: "general" },
 ];
 

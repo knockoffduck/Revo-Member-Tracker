@@ -14,6 +14,7 @@ export const getCrowdLevelMeta = (percentage: number) => {
             label: "Quiet",
             textClasses: "text-green-700 dark:text-green-400",
             colorClasses: "bg-green-500/15 text-green-800 dark:text-green-400",
+            barClasses: "bg-emerald-500",
         };
     }
 
@@ -22,6 +23,7 @@ export const getCrowdLevelMeta = (percentage: number) => {
             label: "Moderate",
             textClasses: "text-yellow-700 dark:text-yellow-400",
             colorClasses: "bg-yellow-500/15 text-yellow-800 dark:text-yellow-400",
+            barClasses: "bg-amber-500",
         };
     }
 
@@ -29,6 +31,7 @@ export const getCrowdLevelMeta = (percentage: number) => {
         label: "Busy",
         textClasses: "text-red-700 dark:text-red-400",
         colorClasses: "bg-red-500/15 text-red-800 dark:text-red-400",
+        barClasses: "bg-red-500",
     };
 };
 

@@ -33,8 +33,8 @@ export default async function Home(props: {
 
     const query = searchParams?.query || "";
     const sortKey = searchParams?.sort || "percentage";
-    // Busiest gym first when no explicit order is requested.
-    const sortDirection = (searchParams?.order as "asc" | "desc") || "desc";
+    // Quietest gym first when no explicit order is requested.
+    const sortDirection = (searchParams?.order as "asc" | "desc") || "asc";
     const showAll = searchParams?.showAll === "true";
 
     let response: GymResponse | undefined = undefined;

@@ -11,14 +11,17 @@ import type { Gym } from "./gyms/_types";
 export const dynamic = "force-dynamic";
 
 export default async function LandingPage() {
-  let busiest: Gym[] = [];
+  let quietest: Gym[] = [];
   let totalGyms = 0;
 
   try {
-    const response = await getGyms(undefined, { key: "percentage", direction: "desc" }, true);
+    const response = await getGyms(undefined, { key: "percentage", direction: "asc" }, true);
     totalGyms = response.data.length;
-    busiest = [...response.data]
-      .sort((a, b) => (b.percentage ?? 0) - (a.percentage ?? 0))
+    // Quietest first: the hero answers the main question, not its inverse.
+    // Gyms with no reading are excluded rather than shown as quiet 0%.
+    quietest = response.data
+      .filter((gym) => gym.percentage != null)
+      .sort((a, b) => (a.percentage ?? 0) - (b.percentage ?? 0))
       .slice(0, 3);
   } catch (error) {
     console.error("[home] could not load live counts:", error);
@@ -78,13 +81,13 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {busiest.length > 0 ? (
+      {quietest.length > 0 ? (
         <section className="mx-auto w-full max-w-3xl px-6 pb-16">
           <div className="mb-3 flex items-end justify-between gap-4">
             <h2 className="text-sm font-medium text-muted-foreground">
               {freshness.stale
-                ? `Busiest at the last update, ${formatFreshnessAge(freshness.ageMinutes)}`
-                : "Busiest right now"}
+                ? `Quietest at the last update, ${formatFreshnessAge(freshness.ageMinutes)}`
+                : "Quietest right now"}
             </h2>
             <div className="flex items-center gap-3">
               <RefreshButton />
@@ -98,7 +101,7 @@ export default async function LandingPage() {
           </div>
 
           <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-            {busiest.map((gym) => {
+            {quietest.map((gym) => {
               const percentage = Math.round(gym.percentage ?? 0);
               const crowd = getCrowdLevelMeta(percentage);
               return (
@@ -117,7 +120,7 @@ export default async function LandingPage() {
                     <div className="flex shrink-0 items-center gap-2">
                       <div className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-secondary sm:block">
                         <div
-                          className={`h-full ${percentage > 70 ? "bg-red-500" : percentage > 30 ? "bg-amber-500" : "bg-emerald-500"}`}
+                          className={`h-full ${crowd.barClasses}`}
                           style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }}
                         />
                       </div>
