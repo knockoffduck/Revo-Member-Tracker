@@ -82,6 +82,7 @@ function ScrapeLogView() {
 	};
 
 	useEffect(() => {
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- Begin the remote request and show its loading state together.
 		fetchLog();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [baseUrl]);

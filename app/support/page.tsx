@@ -24,7 +24,11 @@ export const metadata: Metadata = {
 
 const SUPPORT_EMAIL = "support@revotracker.dvcklab.com";
 
-export default function SupportPage() {
+export default async function SupportPage({ searchParams }: {
+  searchParams: Promise<{ sent?: string; error?: string }>;
+}) {
+  const params = await searchParams;
+  const initialStatus = params.error !== undefined ? "error" : params.sent !== undefined ? "sent" : "idle";
   return (
     <div className="relative min-h-[100dvh] overflow-hidden bg-background text-foreground selection:bg-primary/20">
       {/* Immersive Background */}
@@ -97,7 +101,7 @@ export default function SupportPage() {
           <div className="relative rounded-3xl border border-border/50 bg-card/40 p-1 shadow-xl backdrop-blur-xl">
             <div className="absolute inset-0 -z-10 rounded-3xl bg-gradient-to-br from-white/5 to-white/0 dark:from-white/5 dark:to-transparent" />
 
-            <SupportForm />
+            <SupportForm key={initialStatus} initialStatus={initialStatus} />
           </div>
         </div>
       </div>

@@ -11,21 +11,15 @@ const SUPPORT_EMAIL = "support@revotracker.dvcklab.com";
 
 type Status = "idle" | "sending" | "sent" | "error";
 
-export function SupportForm() {
-  const [status, setStatus] = useState<Status>("idle");
-  const [error, setError] = useState("");
-  const openedAt = useRef(Date.now());
+export function SupportForm({ initialStatus }: { initialStatus: Status }) {
+  const [status, setStatus] = useState<Status>(initialStatus);
+  const [error, setError] = useState(initialStatus === "error" ? `We could not send your message. Please email ${SUPPORT_EMAIL}.` : "");
+  const openedAt = useRef(0);
   const elapsedRef = useRef<HTMLInputElement>(null);
   const successRef = useRef<HTMLDivElement>(null);
 
-  // No-JS submissions come back as /support?sent=1 or ?error=1.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.has("sent")) setStatus("sent");
-    if (params.has("error")) {
-      setError(`We could not send your message. Please email ${SUPPORT_EMAIL}.`);
-      setStatus("error");
-    }
+    openedAt.current = Date.now();
   }, []);
 
   useEffect(() => {

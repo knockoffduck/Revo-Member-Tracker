@@ -144,10 +144,18 @@ export default function GymsTable({
 	const searchParams = useSearchParams();
 
 	const [rows, setRows] = useState<GymAdminRow[]>(gyms);
-	useEffect(() => setRows(gyms), [gyms]);
+	const [previousGyms, setPreviousGyms] = useState(gyms);
+	if (previousGyms !== gyms) {
+		setPreviousGyms(gyms);
+		setRows(gyms);
+	}
 
 	const [inputQ, setInputQ] = useState(search.q);
-	useEffect(() => setInputQ(search.q), [search.q]);
+	const [previousQuery, setPreviousQuery] = useState(search.q);
+	if (previousQuery !== search.q) {
+		setPreviousQuery(search.q);
+		setInputQ(search.q);
+	}
 
 	const [saving, setSaving] = useState(false);
 	const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -192,8 +200,8 @@ export default function GymsTable({
 		navigate({ sort: key, order: nextOrder, offset: 0 });
 	};
 
-	const SortHeader = ({ k, label, className }: { k: SortKey; label: string; className?: string }) => (
-		<TableHead className={`cursor-pointer ${className ?? ""}`} onClick={() => onSortClick(k)}>
+	const sortHeader = (k: SortKey, label: string) => (
+		<TableHead className="cursor-pointer" onClick={() => onSortClick(k)}>
 			{label} {search.sort === k && (search.order === "asc" ? "↑" : "↓")}
 		</TableHead>
 	);
@@ -347,13 +355,13 @@ export default function GymsTable({
 					<Table>
 						<TableHeader>
 							<TableRow>
-								<SortHeader k="name" label="Name" />
-								<SortHeader k="state" label="State" />
-								<SortHeader k="postcode" label="Postcode" />
-								<SortHeader k="areaSize" label="Area" />
-								<SortHeader k="squatRacks" label="Racks" />
+								{sortHeader("name", "Name")}
+								{sortHeader("state", "State")}
+								{sortHeader("postcode", "Postcode")}
+								{sortHeader("areaSize", "Area")}
+								{sortHeader("squatRacks", "Racks")}
 								<TableHead>Active</TableHead>
-								<SortHeader k="lastUpdated" label="Updated" />
+								{sortHeader("lastUpdated", "Updated")}
 								<TableHead className="w-12"></TableHead>
 							</TableRow>
 						</TableHeader>

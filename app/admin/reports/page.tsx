@@ -91,11 +91,13 @@ export default function ReportsPage() {
 	};
 
 	useEffect(() => {
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- Begin the remote request and show its loading state together.
 		fetchList();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [baseUrl]);
 
 	useEffect(() => {
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- Begin the remote request and show its loading state together.
 		if (selected) fetchOne(selected);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [selected]);

@@ -302,7 +302,7 @@ function shouldRedirectToHttps(request: NextRequest) {
 }
 
 // ── Middleware ───────────────────────────────────────────────────────────────
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
 	// HTTPS redirect
 	if (shouldRedirectToHttps(request)) {
 		const secureUrl = request.nextUrl.clone();

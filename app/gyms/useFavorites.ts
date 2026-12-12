@@ -16,7 +16,11 @@ export function useFavorites({ initialFavorites, isAuthenticated }: UseFavorites
             const stored = localStorage.getItem('gymFavorites');
             if (stored) {
                 try {
-                    setFavorites(JSON.parse(stored));
+                    const saved: unknown = JSON.parse(stored);
+                    if (Array.isArray(saved) && saved.every(name => typeof name === "string")) {
+                        // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate anonymous favourites from browser storage after SSR.
+                        setFavorites(saved);
+                    }
                 } catch (e) {
                     console.error("Failed to parse favorites from local storage", e);
                 }

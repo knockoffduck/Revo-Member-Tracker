@@ -16,16 +16,15 @@ const BaseUrlContext = createContext<BaseUrlContextValue | null>(null);
 
 export function BaseUrlProvider({ children }: { children: ReactNode }) {
 	const [baseUrl, setBaseUrlState] = useState<string>(DEFAULT_BASE_URL);
-	const [hydrated, setHydrated] = useState(false);
 
 	useEffect(() => {
 		try {
 			const stored = window.localStorage.getItem(STORAGE_KEY);
+			// eslint-disable-next-line react-hooks/set-state-in-effect -- Restore the browser-only override after SSR hydration.
 			if (stored) setBaseUrlState(stored);
 		} catch {
 			// ignore (SSR or storage disabled)
 		}
-		setHydrated(true);
 	}, []);
 
 	const setBaseUrl = useCallback((url: string) => {

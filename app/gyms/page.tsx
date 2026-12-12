@@ -91,7 +91,6 @@ export default async function Home(props: {
                         isAuthenticated={!!userId}
                         query={query}
                         gymResponse={response}
-                        currentTime={response.timestamp}
                         freshness={freshness}
                     />
                 ) : (

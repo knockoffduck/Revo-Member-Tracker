@@ -394,6 +394,7 @@ export const getGyms = async (
         }
 
         const result: GymResponse = {
+            fetchedAt: Date.now(),
             timestamp: snapshot.timestamp,
             data: latestData,
         };

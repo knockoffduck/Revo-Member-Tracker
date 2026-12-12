@@ -16,7 +16,7 @@
  *  - Bump VERSION on a deploy that changes the shell so stale HTML is dropped.
  */
 
-const VERSION = "v5";
+const VERSION = "v6";
 const STATIC_CACHE = `revo-static-${VERSION}`;
 const PAGE_CACHE = `revo-pages-${VERSION}`;
 
@@ -146,6 +146,8 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/auth/") ||
+    // Search results and form outcomes must never replace the default page.
+    ((url.pathname === "/gyms" || url.pathname === "/support") && url.search !== "") ||
     url.searchParams.has("_rsc")
   ) {
     return;

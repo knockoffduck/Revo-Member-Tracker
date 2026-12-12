@@ -20,7 +20,7 @@ type SortDropdownProps = {
   onToggle: () => void;
   onSort: (key: SortKey) => void;
   onToggleDirection: () => void;
-  containerRef: React.RefObject<HTMLDivElement>;
+  containerRef: React.RefObject<HTMLDivElement | null>;
 };
 
 function SortDropdown({
@@ -111,7 +111,6 @@ function SortDropdown({
 export default function GymList({
   query,
   gymResponse,
-  currentTime,
   hasGymPreferences,
   userFavorites = [],
   isAuthenticated,
@@ -119,7 +118,6 @@ export default function GymList({
 }: {
   query: string;
   gymResponse: GymResponse;
-  currentTime: string;
   hasGymPreferences: boolean;
   userFavorites?: string[];
   isAuthenticated: boolean;
@@ -128,6 +126,7 @@ export default function GymList({
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const [lastTick, setLastTick] = useState(gymResponse.fetchedAt);
   const [columns, setColumns] = useState<number | "auto">("auto");
   const [maxColumns, setMaxColumns] = useState(4);
   const [localSearchQuery, setLocalSearchQuery] = useState(query);
@@ -176,6 +175,7 @@ export default function GymList({
   // without busting caches on every tick. Paused while the tab is hidden.
   useEffect(() => {
     const timer = setInterval(() => {
+      setLastTick(Date.now());
       if (document.visibilityState === "visible") router.refresh();
     }, 60_000);
     return () => clearInterval(timer);
@@ -506,6 +506,7 @@ export default function GymList({
               <LocationCard
                 key={gym.id}
                 gym={gym}
+                now={Math.max(gymResponse.fetchedAt, lastTick)}
                 className="max-w-none"
                 isFavorite={isFavorite(gym.gymName)}
                 onToggleFavorite={toggleFavorite}

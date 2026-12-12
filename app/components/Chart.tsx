@@ -422,7 +422,6 @@ export default function Chart({
                     fill="var(--color-count)"
                     stroke="hsl(var(--background))"
                     strokeWidth={2}
-                    isFront
                   />
                 ) : null}
               </ComposedChart>

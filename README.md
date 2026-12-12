@@ -2,7 +2,7 @@
 
 Currently hosted on [revotracker.dvcklab.com](https://revotracker.dvcklab.com)
 
-A modern **Next.js 15** application designed to track live gym occupancy and historical membership data for Revo Fitness. Users can view the least crowded gyms based on member-to-area ratios and analyze trends to optimize their workout schedule.
+A modern **Next.js 16** application designed to track live gym occupancy and historical membership data for Revo Fitness. Users can view the least crowded gyms based on member-to-area ratios and analyze trends to optimize their workout schedule.
 
 ## Key Features
 
@@ -17,7 +17,7 @@ A modern **Next.js 15** application designed to track live gym occupancy and his
 
 ## Tech Stack
 
--   **Framework**: [Next.js 15](https://nextjs.org/) (App Router)
+-   **Framework**: [Next.js 16](https://nextjs.org/) (App Router)
 -   **Runtime**: [Bun](https://bun.sh/)
 -   **App Database**: [PocketBase](https://pocketbase.io/) (gym + announcement data)
 -   **Authentication**: [Better Auth](https://www.better-auth.com/) (user accounts in MySQL via [Drizzle ORM](https://orm.drizzle.team/))
@@ -50,7 +50,7 @@ The project follows a custom design system detailed in the [Design Guide](design
 ## Getting Started
 
 ### Prerequisites
-- [Bun](https://bun.sh/) (v1.0+ recommended)
+- [Bun](https://bun.sh/) 1.4.5 and Node.js 26
 - MySQL Database
 
 ### Installation

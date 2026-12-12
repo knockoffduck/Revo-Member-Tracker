@@ -108,6 +108,7 @@ export default function UsersPage() {
 	}, [baseUrl, authHeaders, q, pagination.limit, pagination.offset, sort, order]);
 
 	useEffect(() => {
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- Begin the remote request and show its loading state together.
 		void fetchUsers();
 	}, [fetchUsers]);
 

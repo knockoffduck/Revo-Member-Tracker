@@ -1,40 +1,21 @@
 "use client";
 
 import OfficialGymLink from "./OfficialGymLink";
-import { useEffect, useState } from "react";
+import type { Gym } from "../gyms/_types";
 import { Heart, Clock, Maximize2, Dumbbell } from "lucide-react";
 import Link from "next/link";
 import { getCrowdLevelMeta } from "@/app/components/CrowdLevelBadge";
 import { estimatedCapacity } from "@/app/components/best-time";
 
-type Gym = {
-  id: string;
-  created: string;
-  count: number;
-  ratio: number;
-  gymName: string;
-  percentage: number | null;
-  gymId: string;
-  areaSize: number;
-  state: string;
-  squatRacks: number;
-  postcode: number;
-  address: string;
-};
-
 interface LocationCardProps {
   gym: Gym;
+  now: number;
   className?: string;
   isFavorite?: boolean;
   onToggleFavorite?: (gymName: string) => void;
   /** True when the newest reading is old: stop saying "now". */
   stale?: boolean;
 }
-
-const timeFormatter = new Intl.DateTimeFormat(undefined, {
-  hour: "numeric",
-  minute: "2-digit",
-});
 
 const parseUtcDateString = (dateString: string): Date => {
   const normalizedDateString = dateString.includes("T") ? dateString : dateString.replace(" ", "T");
@@ -59,6 +40,7 @@ function relativeTime(from: Date, now: number) {
 
 export const LocationCard: React.FC<LocationCardProps> = ({
   gym,
+  now,
   className,
   isFavorite = false,
   onToggleFavorite,
@@ -67,15 +49,7 @@ export const LocationCard: React.FC<LocationCardProps> = ({
   const { gymName: name, count, areaSize: size, created, percentage, squatRacks } = gym;
 
   const parsedCreated = parseUtcDateString(created);
-  const [now, setNow] = useState(() => Date.now());
-
-  // Keeps "Updated 2 min ago" honest without re-fetching anything.
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const absoluteUpdated = Number.isNaN(parsedCreated.getTime()) ? "" : timeFormatter.format(parsedCreated);
+  const absoluteUpdated = Number.isNaN(parsedCreated.getTime()) ? "" : parsedCreated.toUTCString();
   const relativeUpdated = Number.isNaN(parsedCreated.getTime()) ? "" : relativeTime(parsedCreated, now);
 
   // One crowd vocabulary for the whole app (see CrowdLevelBadge). A null

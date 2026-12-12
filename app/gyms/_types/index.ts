@@ -16,6 +16,7 @@ export type Gym = {
 };
 
 export type GymResponse = {
+	fetchedAt: number;
 	timestamp: string;
 	data: Gym[]; // Contains all entries with the same latest `created_at`
 };

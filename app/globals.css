@@ -1,8 +1,8 @@
 @import "./tokens.css";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source(none);
+@config "../tailwind.config.ts";
+@source "../lib";
 
 body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
