@@ -41,18 +41,18 @@ function SortDropdown({
 
   return (
     <div className="flex items-center gap-1.5" ref={containerRef}>
-      <div className="relative flex-1 sm:flex-none">
+      <div className="relative min-w-0 flex-1 sm:flex-none">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={isOpen}
           aria-haspopup="menu"
-          className="flex h-11 w-full items-center justify-between gap-3 rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 sm:min-w-[11rem]"
+          className="flex h-11 w-full items-center justify-between gap-3 rounded-lg border border-muted-foreground bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 sm:min-w-[11rem]"
         >
           <span className="truncate">{label}</span>
           <ChevronDown
             size={16}
-            className={`shrink-0 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`}
+            className={`shrink-0 text-muted-foreground motion-safe:transition-transform ${isOpen ? "rotate-180" : ""}`}
           />
         </button>
 
@@ -64,7 +64,7 @@ function SortDropdown({
             {sections.map((section, index) => (
               <div key={section.title}>
                 {index > 0 ? <div className="mx-3 my-2 h-px bg-border" /> : null}
-                <div className="px-4 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                <div className="px-4 pb-1 pt-2 text-xs font-medium text-muted-foreground">
                   {section.title}
                 </div>
                 {section.options.map((option) => (
@@ -96,7 +96,7 @@ function SortDropdown({
       <button
         type="button"
         onClick={onToggleDirection}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-input bg-background transition-colors hover:bg-muted/50"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-muted-foreground bg-background transition-colors hover:bg-muted/50"
         aria-label={sortDirection === "asc" ? "Sort descending" : "Sort ascending"}
         title={sortDirection === "asc" ? "Switch to descending" : "Switch to ascending"}
       >
@@ -323,9 +323,9 @@ export default function GymList({
     // second line at 1280px.
     auto: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
     1: "grid-cols-1",
-    2: "grid-cols-2",
-    3: "grid-cols-3",
-    4: "grid-cols-4",
+    2: "sm:grid-cols-2",
+    3: "sm:grid-cols-2 lg:grid-cols-3",
+    4: "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
   };
 
   const currentSortLabel = getSortLabel(sortKey);
@@ -346,7 +346,7 @@ export default function GymList({
       >
         <span
           aria-hidden="true"
-          className={`inline-block h-5 w-5 transform rounded-full bg-background shadow transition-transform ${
+          className={`inline-block h-5 w-5 transform rounded-full bg-background shadow motion-safe:transition-transform ${
             isShowingFavorites ? "translate-x-5" : "translate-x-0"
           }`}
         />
@@ -369,7 +369,7 @@ export default function GymList({
       >
         <span
           aria-hidden="true"
-          className={`inline-block h-5 w-5 transform rounded-full bg-background shadow transition-transform ${
+          className={`inline-block h-5 w-5 transform rounded-full bg-background shadow motion-safe:transition-transform ${
             quietOnly ? "translate-x-5" : "translate-x-0"
           }`}
         />
@@ -383,7 +383,7 @@ export default function GymList({
       <span aria-hidden="true">State</span>
       <span className="relative">
         <select
-          className="h-11 appearance-none rounded-lg border border-input bg-background pl-3 pr-8 text-sm text-foreground outline-none focus:ring-1 focus:ring-ring"
+          className="h-11 appearance-none rounded-lg border border-muted-foreground bg-background pl-3 pr-8 text-sm text-foreground outline-none focus:ring-1 focus:ring-ring"
           value={selectedState}
           onChange={(e) => handleStateChange(e.target.value)}
           aria-label="Filter by state"
@@ -406,7 +406,7 @@ export default function GymList({
       <span aria-hidden="true">Layout</span>
       <span className="relative">
         <select
-          className="h-11 appearance-none rounded-lg border border-input bg-background pl-3 pr-8 text-sm text-foreground outline-none focus:ring-1 focus:ring-ring"
+          className="h-11 appearance-none rounded-lg border border-muted-foreground bg-background pl-3 pr-8 text-sm text-foreground outline-none focus:ring-1 focus:ring-ring"
           value={columns}
           onChange={(e) => setColumns(e.target.value === "auto" ? "auto" : Number(e.target.value))}
           aria-label="Column layout"
@@ -426,14 +426,14 @@ export default function GymList({
   );
 
   return (
-    <div className="min-h-screen bg-background p-4 text-foreground md:p-8">
+    <div className="min-h-screen bg-background text-foreground">
       <div className="mx-auto max-w-7xl">
         <header className="mb-5 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Gyms</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {processedGyms.length === totalGyms
-                ? `${totalGyms} Revo locations, quietest first, ${
+                ? `${totalGyms} Revo locations, ${
                     freshness?.stale
                       ? `last updated ${formatFreshnessAge(freshness.ageMinutes)}`
                       : "live"
@@ -441,21 +441,21 @@ export default function GymList({
                 : `${processedGyms.length} of ${totalGyms} locations`}
             </p>
           </div>
-          <RefreshButton />
+          <RefreshButton className="h-11" />
         </header>
 
         {freshness ? <StaleDataBanner freshness={freshness} className="mb-5" /> : null}
 
-        <div className="relative z-20 mb-6 rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className="relative z-20 mb-5 border-b border-border pb-5">
           {/* Search row */}
           <div className="flex items-center gap-2">
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} aria-hidden="true" />
               <input
                 type="search"
-                placeholder="Search suburb, postcode or gym"
-                aria-label="Search locations"
-                className="h-11 w-full rounded-xl border border-input bg-background pl-10 pr-4 text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring"
+                placeholder="Find a gym"
+                aria-label="Search by suburb, postcode or gym"
+                className="h-11 w-full rounded-xl border border-muted-foreground bg-background pl-10 pr-4 text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring"
                 value={localSearchQuery}
                 onChange={(e) => setLocalSearchQuery(e.target.value)}
               />
@@ -468,7 +468,7 @@ export default function GymList({
               onClick={() => setFiltersOpen((open) => !open)}
               aria-expanded={filtersOpen}
               aria-label={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : "Filters"}
-              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-input bg-background transition-colors hover:bg-muted/50 sm:hidden"
+              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-muted-foreground bg-background transition-colors hover:bg-muted/50 sm:hidden"
             >
               <SlidersHorizontal size={18} aria-hidden="true" />
               {activeFilterCount > 0 ? (
@@ -532,7 +532,7 @@ export default function GymList({
                   // signed-in favourites default and restores the filter.
                   router.replace("?showAll=true", { scroll: false });
                 }}
-                className="mt-4 h-11 rounded-lg border border-input px-4 text-sm font-medium text-foreground hover:bg-muted/50"
+                className="mt-4 h-11 rounded-lg border border-muted-foreground px-4 text-sm font-medium text-foreground hover:bg-muted/50"
               >
                 Clear filters
               </button>

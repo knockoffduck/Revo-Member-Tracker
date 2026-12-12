@@ -16,7 +16,7 @@ export default function MobileNav({ isAdmin }: { isAdmin?: boolean }) {
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<Button variant="ghost" size="icon" className="h-11 w-11 md:hidden">
+				<Button variant="ghost" size="icon" className="h-11 w-11 lg:hidden">
 					<Menu className="h-6 w-6" />
 					<span className="sr-only">Toggle menu</span>
 				</Button>
@@ -24,7 +24,7 @@ export default function MobileNav({ isAdmin }: { isAdmin?: boolean }) {
 			<DropdownMenuContent align="start" className="w-[200px] ml-4 mt-2">
 				<DropdownMenuItem asChild>
 					<Link href="/gyms" className="w-full cursor-pointer">
-						App
+						Gyms
 					</Link>
 				</DropdownMenuItem>
 				<DropdownMenuItem asChild>

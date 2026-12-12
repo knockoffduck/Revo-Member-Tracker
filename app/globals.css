@@ -1,3 +1,5 @@
+@import "./tokens.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -74,5 +76,42 @@ body {
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+html, body {
+  overflow-x: clip;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.occupancy-board {
+  --background: var(--board);
+  --card: var(--board);
+  --foreground: var(--board-ink);
+  --muted-foreground: var(--board-muted);
+  --border: var(--board-line);
+  --secondary: var(--board-line);
+  --muted: var(--board-line);
+  --ring: var(--board-ink);
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
+  :where(button, a):active { opacity: .8; }
+  :where(button, input, select):disabled { cursor: not-allowed; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Clock, Heart, MapPin, Search } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getDataFreshness, getGyms } from "@/lib/fetchData";
 import { getCrowdLevelMeta } from "./components/CrowdLevelBadge";
@@ -30,136 +30,143 @@ export default async function LandingPage() {
   const freshness = await getDataFreshness();
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <StaleDataBanner freshness={freshness} className="mx-auto w-full max-w-3xl px-6 pt-6" />
+    <div className="mx-auto max-w-7xl px-4 sm:px-8">
+      <StaleDataBanner freshness={freshness} className="pt-6" />
+      <div className="grid items-center gap-8 py-9 sm:py-14 lg:grid-cols-2 lg:gap-16 lg:py-20">
+        <section className="min-w-0">
+          <h1 className="max-w-lg text-balance text-4xl font-semibold tracking-tight sm:text-5xl lg:text-6xl">
+            How busy is your gym?
+          </h1>
+          <p className="mt-4 max-w-md text-pretty leading-relaxed text-muted-foreground">
+            Check member counts across Revo Fitness locations before you train.
+          </p>
 
-      <section className="flex flex-col items-center px-6 pb-12 pt-16 text-center sm:pt-24">
-        <h1 className="max-w-3xl text-balance text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
-          Track the crowd, so you can focus on your gains
-        </h1>
-        <p className="mt-5 max-w-xl text-pretty text-base text-muted-foreground md:text-lg">
-          Live member counts for every Revo Fitness location, so you can pick a
-          quiet hour instead of guessing.
-        </p>
+          <form action="/gyms" className="mt-6 flex w-full max-w-lg items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                name="query"
+                placeholder="Search a suburb"
+                aria-label="Search gyms"
+                className="h-12 w-full rounded-lg border border-muted-foreground bg-background pl-10 pr-2 text-base outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring"
+              />
+            </div>
+            <Button
+              type="submit"
+              size="lg"
+              className="h-12 rounded-lg bg-[hsl(var(--revo))] px-5 text-[hsl(var(--on-revo))] hover:bg-[hsl(var(--revo))]/90"
+            >
+              Search
+            </Button>
+          </form>
 
-        <form action="/gyms" className="mt-8 flex w-full max-w-md items-center gap-2">
-          <div className="relative flex-1">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              name="query"
-              placeholder="Search a suburb"
-              aria-label="Search gyms"
-              className="h-12 w-full rounded-xl border border-input bg-background pl-10 pr-4 text-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring"
-            />
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 text-sm">
+            <Link
+              href="/gyms"
+              className="inline-flex min-h-11 items-center font-medium text-foreground underline-offset-4 hover:underline"
+            >
+              Browse all {totalGyms > 0 ? totalGyms : ""} gyms
+            </Link>
+            <Link
+              href="https://revofitness.com.au"
+              target="_blank"
+              rel="noreferrer"
+              className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Revo Fitness website
+            </Link>
           </div>
-          <Button type="submit" size="lg" className="h-12 px-5">
-            Search
-          </Button>
-        </form>
+        </section>
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm">
+        <section className="dark occupancy-board min-w-0 rounded-2xl border border-border bg-card px-4 text-foreground sm:px-7">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 py-4">
+            <h2 className="text-lg font-semibold">
+              {freshness.stale ? "Quietest at last update" : "Quietest right now"}
+            </h2>
+            <RefreshButton className="h-11" />
+          </div>
+          {freshness.stale && (
+            <p className="pb-4 text-sm text-muted-foreground">{formatFreshnessAge(freshness.ageMinutes)}</p>
+          )}
+          {quietest.length > 0 ? (
+            <ul className="divide-y divide-border border-y border-border">
+              {quietest.map((gym) => {
+                const percentage = Math.round(gym.percentage ?? 0);
+                const crowd = getCrowdLevelMeta(gym.percentage ?? percentage);
+                return (
+                  <li key={gym.id}>
+                    <Link
+                      href={`/gyms/${gym.gymName}`}
+                      className="group flex items-center gap-3 py-4 hover:bg-muted/50 sm:gap-5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words font-semibold">{gym.gymName}</p>
+                        <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+                          <span>{gym.state}</span>
+                          <span>
+                            {gym.count} member{gym.count === 1 ? "" : "s"}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="w-20 shrink-0 sm:w-32">
+                        <div className="flex items-center justify-end gap-3">
+                          <span className={`hidden text-sm sm:block ${crowd.textClasses}`}>
+                            {crowd.label}
+                          </span>
+                          <span className="text-xl font-semibold tabular-nums">{percentage}%</span>
+                        </div>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary">
+                          <div
+                            className={`h-full ${crowd.barClasses}`}
+                            style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }}
+                          />
+                        </div>
+                      </div>
+                      <ChevronRight
+                        className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p role="status" className="border-y border-border py-8 text-muted-foreground">
+              No crowd readings available. Try refreshing in a few minutes.
+            </p>
+          )}
           <Link
             href="/gyms"
-            className="inline-flex items-center gap-1.5 font-medium text-foreground underline-offset-4 hover:underline"
+            className="flex min-h-14 items-center text-sm font-medium underline-offset-4 hover:underline"
           >
-            Browse all {totalGyms > 0 ? totalGyms : ""} gyms
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            See all gyms
           </Link>
-          <span className="text-muted-foreground" aria-hidden="true">·</span>
-          <Link
-            href="https://revofitness.com.au"
-            target="_blank"
-            rel="noreferrer"
-            className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-          >
-            Revo Fitness website
-          </Link>
-        </div>
-      </section>
-
-      {quietest.length > 0 ? (
-        <section className="mx-auto w-full max-w-3xl px-6 pb-16">
-          <div className="mb-3 flex items-end justify-between gap-4">
-            <h2 className="text-sm font-medium text-muted-foreground">
-              {freshness.stale
-                ? `Quietest at the last update, ${formatFreshnessAge(freshness.ageMinutes)}`
-                : "Quietest right now"}
-            </h2>
-            <div className="flex items-center gap-3">
-              <RefreshButton />
-              <Link
-                href="/gyms"
-                className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-              >
-                See all
-              </Link>
-            </div>
-          </div>
-
-          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-            {quietest.map((gym) => {
-              const percentage = Math.round(gym.percentage ?? 0);
-              const crowd = getCrowdLevelMeta(percentage);
-              return (
-                <li key={gym.id}>
-                  <Link
-                    href={`/gyms/${gym.gymName}`}
-                    className="flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-muted/40"
-                  >
-                    <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-foreground">{gym.gymName}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {gym.state} · {gym.count} members
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <div className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-secondary sm:block">
-                        <div
-                          className={`h-full ${crowd.barClasses}`}
-                          style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }}
-                        />
-                      </div>
-                      <span className={`w-16 text-right text-sm font-medium tabular-nums ${crowd.textClasses}`}>
-                        {percentage}%
-                      </span>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
         </section>
-      ) : null}
+      </div>
 
-      <section className="mx-auto w-full max-w-3xl px-6 pb-20">
-        <div className="grid gap-6 sm:grid-cols-3">
+      <section className="border-t border-border py-10 sm:py-14">
+        <div className="grid gap-7 sm:grid-cols-3 sm:gap-12">
           <div className="flex flex-col gap-2">
-            <Clock className="h-5 w-5 text-primary" aria-hidden="true" />
-            <h2 className="font-medium text-foreground">Peak times</h2>
+            <h2 className="text-lg font-semibold text-foreground">Peak times</h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Each gym page charts today against its own weekly average, so
-              quiet hours are easy to spot.
+              Each gym page charts today against its own weekly average, so quiet hours are easy to spot.
             </p>
           </div>
           <div className="flex flex-col gap-2">
-            <Heart className="h-5 w-5 text-primary" aria-hidden="true" />
-            <h2 className="font-medium text-foreground">Favourites</h2>
+            <h2 className="text-lg font-semibold text-foreground">Favourites</h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Save the gyms you actually use. They stay on this device, or sync
-              if you sign in.
+              Save the gyms you actually use. They stay on this device, or sync if you sign in.
             </p>
           </div>
           <div className="flex flex-col gap-2">
-            <MapPin className="h-5 w-5 text-primary" aria-hidden="true" />
-            <h2 className="font-medium text-foreground">Squat racks</h2>
+            <h2 className="text-lg font-semibold text-foreground">Squat racks</h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Rack counts and members per rack, so leg day doesn&apos;t start
-              with a queue.
+              Rack counts and members per rack, so leg day doesn&apos;t start with a queue.
             </p>
           </div>
         </div>

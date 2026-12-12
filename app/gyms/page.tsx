@@ -64,7 +64,7 @@ export default async function Home(props: {
     const freshness = await getDataFreshness();
 
     return (
-        <div className="w-full px-8 justify-center pt-6 gap-6 ">
+        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 sm:py-9 ">
             {response && response.data.length > 0 ? (
                 <JsonLd
                     data={{
@@ -83,7 +83,7 @@ export default async function Home(props: {
             ) : null}
             <div className="flex flex-col gap-6">
                 {fetchError ? (
-                    <p className="text-red-500">{fetchError}</p>
+                    <p className="text-destructive">{fetchError}</p>
                 ) : response ? (
                     <GymList
                         hasGymPreferences={hasPreferences}

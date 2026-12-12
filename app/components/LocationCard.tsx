@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Heart, Clock, MapPin, ArrowUpRight, Dumbbell } from 'lucide-react';
+import { Heart, Clock, Maximize2, Dumbbell } from "lucide-react";
 import Link from "next/link";
 import { getCrowdLevelMeta } from "@/app/components/CrowdLevelBadge";
 import { estimatedCapacity } from "@/app/components/best-time";
@@ -36,13 +36,10 @@ const timeFormatter = new Intl.DateTimeFormat(undefined, {
 });
 
 const parseUtcDateString = (dateString: string): Date => {
-  const normalizedDateString = dateString.includes("T")
-    ? dateString
-    : dateString.replace(" ", "T");
-  const utcDateString =
-    /[zZ]|[+-]\d{2}:\d{2}$/.test(normalizedDateString)
-      ? normalizedDateString
-      : `${normalizedDateString}Z`;
+  const normalizedDateString = dateString.includes("T") ? dateString : dateString.replace(" ", "T");
+  const utcDateString = /[zZ]|[+-]\d{2}:\d{2}$/.test(normalizedDateString)
+    ? normalizedDateString
+    : `${normalizedDateString}Z`;
 
   return new Date(utcDateString);
 };
@@ -59,16 +56,14 @@ function relativeTime(from: Date, now: number) {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
-export const LocationCard: React.FC<LocationCardProps> = ({ gym, className, isFavorite = false, onToggleFavorite, stale = false }) => {
-
-  const {
-    gymName: name,
-    count,
-    areaSize: size,
-    created,
-    percentage,
-    squatRacks
-  } = gym;
+export const LocationCard: React.FC<LocationCardProps> = ({
+  gym,
+  className,
+  isFavorite = false,
+  onToggleFavorite,
+  stale = false,
+}) => {
+  const { gymName: name, count, areaSize: size, created, percentage, squatRacks } = gym;
 
   const parsedCreated = parseUtcDateString(created);
   const [now, setNow] = useState(() => Date.now());
@@ -79,12 +74,8 @@ export const LocationCard: React.FC<LocationCardProps> = ({ gym, className, isFa
     return () => clearInterval(timer);
   }, []);
 
-  const absoluteUpdated = Number.isNaN(parsedCreated.getTime())
-    ? ""
-    : timeFormatter.format(parsedCreated);
-  const relativeUpdated = Number.isNaN(parsedCreated.getTime())
-    ? ""
-    : relativeTime(parsedCreated, now);
+  const absoluteUpdated = Number.isNaN(parsedCreated.getTime()) ? "" : timeFormatter.format(parsedCreated);
+  const relativeUpdated = Number.isNaN(parsedCreated.getTime()) ? "" : relativeTime(parsedCreated, now);
 
   // One crowd vocabulary for the whole app (see CrowdLevelBadge). A null
   // percentage is unknown, never rendered as a quiet 0%.
@@ -95,105 +86,94 @@ export const LocationCard: React.FC<LocationCardProps> = ({ gym, className, isFa
   const squatRank = squatRacks > 0 ? Math.max(1, Math.round((count / squatRacks) * 10) / 10) : 0;
 
   return (
-    <div className={`relative w-full max-w-sm group ${className || ''}`}>
-      <div className="w-full bg-card border border-border rounded-xl overflow-hidden transition-colors hover:border-muted-foreground/40">
+    <div className={`relative min-w-0 w-full group ${className || ""}`}>
+      <div className="h-full bg-card border border-border rounded-xl transition-colors hover:border-muted-foreground/40">
         <Link
           href={`/gyms/${name}`}
           aria-label={`${name}${crowd ? `, ${crowd.label.toLowerCase()}, ${roundedPercentage}% full` : ", no recent reading"}`}
-          className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="flex h-full flex-col rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
-        {/* --- HEADER --- */}
-        <div className="p-5 pb-2 pr-14 flex justify-between items-start gap-3">
-          <div className="min-w-0">
-            <h2 className="text-xl font-semibold text-card-foreground flex items-center gap-2">
-              <span className="truncate">{name}</span>
-              <ArrowUpRight className="w-4 h-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity" aria-hidden="true" />
-            </h2>
-            <div className="flex items-center gap-1.5 mt-1">
-              {crowd ? (
-                <>
-                  <span className={`h-2 w-2 rounded-full ${crowd.barClasses}`} aria-hidden="true" />
-                  <span className={`text-sm font-medium ${crowd.textClasses}`}>{crowd.label}</span>
-                </>
-              ) : (
-                <>
-                  <span className="h-2 w-2 rounded-full bg-muted-foreground/40" aria-hidden="true" />
-                  <span className="text-sm font-medium text-muted-foreground">No recent reading</span>
-                </>
-              )}
+          {/* --- HEADER --- */}
+          <div className="p-5 pb-4 pr-14 flex justify-between items-start gap-3">
+            <div className="min-w-0">
+              <h2 className="break-words text-xl font-semibold tracking-tight">{name}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {gym.state} {gym.postcode || ""}
+              </p>
             </div>
           </div>
-        </div>
 
-        {/* --- MAIN STAT: % full is the comparable number, so it leads --- */}
-        <div className="px-5 pb-4">
-          <div className="flex items-baseline justify-between gap-3">
-            {roundedPercentage != null ? (
-              <div className="flex items-baseline gap-2">
-                <span className={`text-5xl font-bold tracking-tight tabular-nums ${crowd!.textClasses}`}>
-                  {roundedPercentage}%
-                </span>
-                <span className="text-sm text-muted-foreground">full</span>
-              </div>
-            ) : (
-              <span className="text-lg font-medium text-muted-foreground">Unknown right now</span>
-            )}
-            <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-              {count.toLocaleString("en-AU")} member{count === 1 ? "" : "s"} {stale ? "at last update" : "now"}
-            </span>
-          </div>
-
-          <div
-            className="relative mt-3 w-full h-2.5 bg-secondary rounded-full overflow-hidden"
-            role="progressbar"
-            aria-label={`${name} occupancy`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={roundedPercentage ?? undefined}
-            aria-valuetext={roundedPercentage != null ? `${roundedPercentage}% full` : "unknown"}
-          >
-            <div
-              className={`h-full ${crowd ? crowd.barClasses : "bg-muted-foreground/30"} transition-all duration-700 ease-out motion-reduce:transition-none`}
-              style={{ width: `${Math.min(100, Math.max(0, percentage ?? 0))}%` }}
-            />
-          </div>
-
-          <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-            {roundedPercentage != null && estimatedCap > 0 ? (
-              <span>{roundedPercentage}% of ~{estimatedCap} capacity (estimated from gym size)</span>
-            ) : (
-              <span>Capacity estimate unavailable</span>
-            )}
-          </div>
-        </div>
-
-        {/* --- SQUAT RACKS: neutral words, colour carries no second scale --- */}
-        {squatRacks > 0 && (
-          <div className="bg-muted/30 border-t border-border px-5 py-3 flex items-center justify-between gap-3">
-            <div className="flex shrink-0 items-center gap-2">
-              <Dumbbell className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-              <span className="whitespace-nowrap text-sm text-card-foreground">
-                {squatRacks} rack{squatRacks === 1 ? "" : "s"}
+          {/* --- MAIN STAT: % full is the comparable number, so it leads --- */}
+          <div className="px-5 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-4xl font-semibold tracking-tight tabular-nums">
+                {roundedPercentage != null ? `${roundedPercentage}%` : "—"}
+              </span>
+              <span
+                className={`rounded-md px-2 py-1 text-sm font-medium ${crowd?.colorClasses ?? "bg-muted text-muted-foreground"}`}
+              >
+                {crowd?.label ?? "No recent reading"}
               </span>
             </div>
-            <span className="whitespace-nowrap text-sm text-muted-foreground">
-              ~{Math.max(1, Math.round(squatRank))} per rack
-            </span>
-          </div>
-        )}
 
-        {/* --- FOOTER --- */}
-        <div className="bg-muted/50 border-t border-border px-5 py-2.5 flex items-center justify-between text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5" title="Gym floor size">
-            <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{size}m²</span>
+            <div
+              className="relative mt-3 w-full h-2 bg-secondary rounded-full overflow-hidden"
+              role="progressbar"
+              aria-label={`${name} occupancy`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={
+                roundedPercentage == null ? undefined : Math.min(100, Math.max(0, roundedPercentage))
+              }
+              aria-valuetext={roundedPercentage != null ? `${roundedPercentage}% full` : "unknown"}
+            >
+              <div
+                className={`h-full ${crowd ? crowd.barClasses : "bg-muted-foreground/30"} bg-gradient-to-r from-transparent to-foreground/10`}
+                style={{ width: `${Math.min(100, Math.max(0, percentage ?? 0))}%` }}
+              />
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-sm tabular-nums">
+              <span>
+                {count.toLocaleString("en-AU")} member{count === 1 ? "" : "s"}{" "}
+                {stale ? "at last update" : "now"}
+              </span>
+              <span className="text-muted-foreground" title="Capacity estimated from gym floor size">
+                {estimatedCap > 0 ? `Est. capacity ${estimatedCap}` : "Capacity unavailable"}
+              </span>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5" title={absoluteUpdated ? `Updated at ${absoluteUpdated}` : undefined}>
-            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Updated {relativeUpdated}</span>
+          {/* --- SQUAT RACKS: neutral words, colour carries no second scale --- */}
+          {squatRacks > 0 && (
+            <div className="mx-5 flex flex-wrap items-center justify-between gap-2 border-t border-border py-3">
+              <div className="flex shrink-0 items-center gap-2">
+                <Dumbbell className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                <span className="whitespace-nowrap text-sm text-card-foreground">
+                  {squatRacks} rack{squatRacks === 1 ? "" : "s"}
+                </span>
+              </div>
+              <span className="whitespace-nowrap text-sm text-muted-foreground">
+                {count === 0 ? "0" : `~${Math.max(1, Math.round(squatRank))}`} per rack
+              </span>
+            </div>
+          )}
+
+          {/* --- FOOTER --- */}
+          <div className="mt-auto flex-wrap rounded-b-xl bg-muted/50 border-t border-border px-5 py-2.5 flex items-center justify-between text-xs text-muted-foreground">
+            <div className="flex items-center gap-1.5" title="Gym floor size">
+              <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{size}m²</span>
+            </div>
+
+            <div
+              className="flex items-center gap-1.5"
+              title={absoluteUpdated ? `Updated at ${absoluteUpdated}` : undefined}
+            >
+              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{relativeUpdated ? `Updated ${relativeUpdated}` : "Update time unknown"}</span>
+            </div>
           </div>
-        </div>
         </Link>
       </div>
 
@@ -202,9 +182,9 @@ export const LocationCard: React.FC<LocationCardProps> = ({ gym, className, isFa
         onClick={() => onToggleFavorite?.(name)}
         aria-label={isFavorite ? `Remove ${name} from favourites` : `Add ${name} to favourites`}
         aria-pressed={isFavorite}
-        className={`absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isFavorite ? 'text-red-500 hover:bg-red-500/10' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
+        className={`absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isFavorite ? "text-red-500 hover:bg-red-500/10" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
       >
-        <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} aria-hidden="true" />
+        <Heart className={`w-5 h-5 ${isFavorite ? "fill-current" : ""}`} aria-hidden="true" />
       </button>
     </div>
   );

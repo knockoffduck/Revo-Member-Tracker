@@ -1,0 +1,14 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: full
+ * paper: white · accent: Revo red · display: Inter · body: Inter
+ * nav: compact top bar · signature: quietest gyms board · states: loading, empty, error, full, stale
+ * axes: neutral/Inter/red · posture: side by side · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V3 · weakest: variety, paired suburb search with the actual rankings */
+/* Hallmark · finish-review: in-thread · shortened the clipped mobile search prompt and checked at 375px */
+:root {
+  --revo: 357 69% 45%;
+  --on-revo: 0 0% 100%;
+  --board: 220 13% 11%;
+  --board-line: 220 9% 23%;
+  --board-muted: 220 10% 74%;
+  --board-ink: 0 0% 98%;
+}

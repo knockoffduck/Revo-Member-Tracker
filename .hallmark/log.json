@@ -1,0 +1,26 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "brand",
+  "axes": "neutral/Inter/red",
+  "hero": "search and rankings",
+  "nav": "top",
+  "footer": "kept",
+  "imagery": "product",
+  "photos": [],
+  "entry": "app/page.tsx",
+  "fingerprint": "revo-crowds",
+  "sections": [
+   "search",
+   "rankings",
+   "features"
+  ],
+  "signature": "quietest gyms board",
+  "waived": [],
+  "prompt": "Improve the design of Revo Tracker",
+  "date": "2026-12-12"
+ }
+]
