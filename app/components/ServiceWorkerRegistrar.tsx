@@ -17,6 +17,24 @@ export default function ServiceWorkerRegistrar() {
     if (typeof window === "undefined") return;
     if (!("serviceWorker" in navigator)) return;
 
+    // Dev asset URLs are reused by Turbopack. A cache-first worker can pair
+    // yesterday’s CSS with today's map component, even after a normal reload.
+    if (process.env.NODE_ENV === "development") {
+      void navigator.serviceWorker
+        .getRegistration("/")
+        .then(async (reg) => {
+          if (
+            !reg ||
+            reg.active?.scriptURL !== new URL("/sw.js", location.origin).href
+          )
+            return;
+          const removed = await reg.unregister();
+          if (removed && navigator.serviceWorker.controller) location.reload();
+        })
+        .catch(() => {});
+      return;
+    }
+
     const register = () => {
       navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
         // A failed registration must never break the app; it just means no cache.

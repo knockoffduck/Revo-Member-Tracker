@@ -2,13 +2,13 @@ import Link from "next/link";
 import dayjs from "dayjs";
 import { getDataFreshness, getGyms, replayHistory } from "@/lib/fetchData";
 import { getCurrentUser } from "@/lib/current-user";
-import suburbs from "@/lib/perth-suburbs.json";
+import { gymAccess } from "@/lib/gym-hours";
+import { location } from "@/lib/replay-map";
 import Replay from "./Replay";
 import RefreshButton from "./components/RefreshButton";
 import StaleDataBanner from "./components/StaleDataBanner";
 
 export const dynamic = "force-dynamic";
-const mercator = (lat: number) => Math.asinh(Math.tan((lat * Math.PI) / 180));
 
 export default async function Home() {
   const [snapshot, user, freshness] = await Promise.all([
@@ -18,67 +18,86 @@ export default async function Home() {
     getCurrentUser(),
     getDataFreshness(),
   ]);
-  const local = (snapshot?.data ?? []).flatMap((g) => {
-    const fallback = suburbs[g.gymName as keyof typeof suburbs];
-    const lat = g.latitude || fallback?.[0],
-      lng = g.longitude || fallback?.[1];
-    if (!lat || !lng) return [];
-    const x = (lng - 115.675) / 0.33,
-      y =
-        (mercator(lat) - mercator(-31.765)) /
-        (mercator(-31.99) - mercator(-31.765));
-    if (x < 0 || x > 1 || y < 0 || y > 1) return [];
-    return [
-      {
-        x,
-        y,
-        name: g.gymName,
-        id: g.gymId,
-        count: g.count,
-        percentage: g.percentage,
-      },
-    ];
-  });
-  const latest = dayjs.utc(snapshot?.timestamp).tz("Australia/Perth");
-  const history = local.length
-    ? await replayHistory(
-        local.map((g) => g.id),
-        latest.startOf("hour").utc().format("YYYY-MM-DD HH:mm:ss[Z]"),
+  const groups = new Map<string, NonNullable<typeof snapshot>["data"]>();
+  for (const gym of snapshot?.data ?? []) {
+    const group = groups.get(gym.timezone) ?? [];
+    group.push(gym);
+    groups.set(gym.timezone, group);
+  }
+  const latest = dayjs.utc(snapshot?.timestamp);
+  const regions = await Promise.all(
+    [...groups].map(async ([zone, group]) => {
+      const local = latest.tz(zone);
+      const end = latest
+        .subtract(local.minute(), "minute")
+        .startOf("minute")
+        .format("YYYY-MM-DD HH:mm:ss[Z]");
+      const history = await replayHistory(
+        group.map((g) => g.gymId),
+        end,
+        zone,
       ).catch((error) => {
-        console.error("Replay history unavailable", error);
+        console.error("Replay history unavailable", zone, error);
         return null;
-      })
-    : null;
+      });
+      const zoneLabel =
+        new Intl.DateTimeFormat("en-AU", {
+          timeZone: zone,
+          timeZoneName: "short",
+        })
+          .formatToParts(latest.toDate())
+          .find((p) => p.type === "timeZoneName")?.value ?? zone;
+      return {
+        history,
+        pins: group.flatMap((g, i) => {
+          const position = location(g);
+          if (!position) return [];
+          return [
+            {
+              ...position,
+              name: g.gymName,
+              closed: gymAccess(g, snapshot!.fetchedAt)?.closed ?? false,
+              id: g.gymId,
+              state: g.state,
+              series: [
+                ...(history?.[i] ?? []),
+                { count: g.count, percentage: g.percentage },
+              ],
+              time: local.format("h:mm a"),
+              zone: zoneLabel,
+              date: local.isSame(dayjs().tz(zone), "day")
+                ? "today"
+                : local.format("D MMM"),
+            },
+          ];
+        }),
+      };
+    }),
+  );
+  const pins = regions
+    .flatMap((r) => r.pins)
+    .sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="mx-auto max-w-[1440px] [container-type:inline-size]">
       <StaleDataBanner freshness={freshness} />
-      {local.length ? (
+      {pins.length ? (
         <Replay
-          gyms={local.map((g, i) => ({
-            ...g,
-            series: [
-              ...(history?.[i] ?? []),
-              { count: g.count, percentage: g.percentage },
-            ],
-          }))}
-          time={latest.format("h:mm a")}
-          date={
-            latest.isSame(dayjs().tz("Australia/Perth"), "day")
-              ? "today"
-              : latest.format("D MMM")
-          }
+          gyms={pins}
           initialFavorites={user?.gymPreferences ?? []}
           isAuthenticated={!!user}
         />
       ) : (
-        <h1 className="p-10 text-2xl">Perth readings are unavailable</h1>
+        <h1 className="p-10 text-2xl">Gym readings are unavailable</h1>
       )}
       <div className="flex flex-wrap items-center gap-4 border-t px-6 py-4 text-sm text-muted-foreground">
-        <span>Perth · AWST · Approximate locations</span>
-        {local.length > 0 && !history && (
-          <span>Hourly history unavailable</span>
+        <span>Australia · Approximate gym locations</span>
+        {regions.some((r) => !r.history) && (
+          <span>Some hourly history is unavailable</span>
         )}
-        <Link className="ml-auto text-foreground underline" href="/gyms">
+        <Link
+          className="ml-auto text-foreground underline"
+          href="/gyms?view=all"
+        >
           Browse all gyms
         </Link>
         <RefreshButton />

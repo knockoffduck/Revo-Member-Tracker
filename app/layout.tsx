@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "./components/theme-provider";
+import "leaflet/dist/leaflet.css";
 import "./replay.css";
+import "./map.css";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
 import Script from "next/script"; // 1. Import the Script component

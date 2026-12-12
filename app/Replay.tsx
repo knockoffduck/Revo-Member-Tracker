@@ -1,32 +1,28 @@
 "use client";
 import Link from "next/link";
-import { useState, useRef, useEffect, type CSSProperties } from "react";
+import NationalMap from "./NationalMap";
+import { useState, useRef, useEffect, useMemo } from "react";
 import {
   ArrowUpRight,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Heart,
-  LocateFixed,
-  Minus,
-  Plus,
   Users,
 } from "lucide-react";
 import { useFavorites } from "./gyms/useFavorites";
 import { getCrowdLevelMeta } from "./components/CrowdLevelBadge";
 
-type Reading = { count: number; percentage: number | null };
-type Pin = {
-  id: string;
-  name: string;
-  x: number;
-  y: number;
-  series: (Reading | null)[];
-};
+import dynamic from "next/dynamic";
+import { mainCluster, type ReplayPin } from "@/lib/replay-map";
+const AustraliaMap = dynamic(() => import("./AustraliaMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="night-map grid place-items-center">Loading map…</div>
+  ),
+});
 type Props = {
-  gyms: Pin[];
-  time: string;
-  date: string;
+  gyms: ReplayPin[];
   initialFavorites: string[];
   isAuthenticated: boolean;
 };
@@ -34,182 +30,8 @@ const pct = (p?: number | null) => (p == null ? "—" : Math.round(p) + "%");
 const level = (p?: number | null) =>
   p == null ? "Unknown" : getCrowdLevelMeta(p).label;
 const hourLabel = (n: number) => (n % 12 || 12) + (n < 12 ? "am" : "pm");
-const labels = [
-  ["Perth", 0.562, 0.848],
-  ["Indian Ocean", 0.093, 0.55],
-  ["City Beach", 0.257, 0.762],
-  ["Duncraig", 0.315, 0.295],
-  ["Stirling", 0.411, 0.544],
-  ["Wangara", 0.442, 0.111],
-  ["Bayswater", 0.729, 0.676],
-  ["Whiteman", 0.827, 0.32],
-  ["Guildford", 0.895, 0.593],
-  ["Landsdale", 0.58, 0.196],
-  ["Dianella", 0.595, 0.574],
-  ["Wembley", 0.424, 0.749],
-  ["Sorrento", 0.238, 0.265],
-  ["Ballajura", 0.66, 0.324],
-  ["Belmont", 0.784, 0.805],
-  ["Subiaco", 0.451, 0.829],
-  ["Noranda", 0.667, 0.494],
-  ["Ellenbrook", 0.883, 0.079],
-  ["Carine", 0.306, 0.395],
-  ["Inglewood", 0.632, 0.684],
-  ["Nollamara", 0.511, 0.513],
-] as const;
-
-function PerthMap({
-  zoom,
-  setZoom,
-  gyms,
-  picked,
-  pick,
-  hour,
-}: {
-  zoom: number;
-  setZoom: (zoom: number) => void;
-  gyms: Pin[];
-  picked: Pin;
-  pick: (gym: Pin) => void;
-  hour: number;
-}) {
-  const viewport = useRef<HTMLDivElement>(null);
-  const [size, resize] = useState({ w: 800, h: 606 });
-
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const drag = useRef<{
-    x: number;
-    y: number;
-    left: number;
-    top: number;
-    moved: boolean;
-  } | null>(null);
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) =>
-      resize({ w: entry.contentRect.width, h: entry.contentRect.height }),
-    );
-    observer.observe(viewport.current!);
-    return () => observer.disconnect();
-  }, []);
-  const width = Math.max(size.w, size.h * 1.246) * zoom,
-    height = width / 1.246;
-  const clamp = (offset: number, limit: number) =>
-    Math.min(0, Math.max(limit, offset));
-  const left = clamp(size.w / 2 - width * picked.x + pan.x, size.w - width);
-  const top = clamp(size.h / 2 - height * picked.y + pan.y, size.h - height);
-  function changeZoom(value: number) {
-    setZoom(value);
-    setPan({ x: 0, y: 0 });
-  }
-  return (
-    <div
-      className="night-map"
-      ref={viewport}
-      role="group"
-      aria-label="Perth gyms, approximate positions"
-      onPointerDown={(e) => {
-        if (
-          !e.isPrimary ||
-          e.button !== 0 ||
-          !(e.target as Element).closest(".terrain")
-        )
-          return;
-        drag.current = { x: e.clientX, y: e.clientY, left, top, moved: false };
-      }}
-      onPointerMove={(e) => {
-        const d = drag.current;
-        if (!d || !e.isPrimary) return;
-        const dx = e.clientX - d.x,
-          dy = e.clientY - d.y;
-        if (!d.moved && Math.hypot(dx, dy) < 5) return;
-        d.moved = true;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        setPan({
-          x: d.left + dx - size.w / 2 + width * picked.x,
-          y: d.top + dy - size.h / 2 + height * picked.y,
-        });
-      }}
-      onPointerUp={() => (drag.current = null)}
-      onPointerCancel={() => (drag.current = null)}
-      onPointerLeave={() => (drag.current = null)}
-    >
-      <div className="terrain" style={{ width, height, left, top }}>
-        {labels.map(([name, x, y], i) =>
-          gyms.some(
-            (g) =>
-              Math.abs(g.x - x) * width < 75 && Math.abs(g.y - y) * height < 39,
-          ) ? null : (
-            <span
-              key={name}
-              aria-hidden
-              className={"district d" + i}
-              style={{ left: x * 100 + "%", top: y * 100 + "%" }}
-            >
-              {name}
-            </span>
-          ),
-        )}
-        {gyms.map((g) => {
-          const r = g.series[hour],
-            label =
-              g.name +
-              " · " +
-              (r ? r.count + " members · " + pct(r.percentage) : "No reading");
-          return (
-            <button
-              key={g.id}
-              className={"marker " + level(r?.percentage).toLowerCase()}
-              style={
-                {
-                  left: g.x * 100 + "%",
-                  top: g.y * 100 + "%",
-                  "--size": Math.min(68, 32 + (r?.count ?? 0) * 0.34) + "px",
-                } as CSSProperties
-              }
-              aria-pressed={picked === g}
-              title={label}
-              aria-label={label}
-              onClick={() => {
-                setPan({ x: 0, y: 0 });
-                pick(g);
-              }}
-            >
-              <span>{r?.count ?? "—"}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div className="map-tools">
-        <button
-          aria-label="Zoom in"
-          disabled={zoom >= 3}
-          onClick={() => changeZoom(zoom + 0.5)}
-        >
-          <Plus size={18} />
-        </button>
-        <button
-          aria-label="Zoom out"
-          disabled={zoom <= 1}
-          onClick={() => changeZoom(zoom - 0.5)}
-        >
-          <Minus size={18} />
-        </button>
-        <button aria-label="Reset map view" onClick={() => changeZoom(1)}>
-          <LocateFixed size={18} />
-        </button>
-      </div>
-      <div className="credit">
-        OpenFreeMap · OpenMapTiles ·{" "}
-        <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
-      </div>
-    </div>
-  );
-}
-
 export default function Replay({
-  gyms,
-  time,
-  date,
+  gyms: all,
   initialFavorites,
   isAuthenticated,
 }: Props) {
@@ -217,16 +39,51 @@ export default function Replay({
     initialFavorites,
     isAuthenticated,
   });
-  const [zoom, setZoom] = useState(1);
-  const [id, select] = useState("");
-  const picked =
-    gyms.find((g) => g.id === id) ??
-    gyms.find((g) => initialFavorites.includes(g.name)) ??
-    gyms.find((g) => g.name === "Mirrabooka") ??
-    gyms[0];
+  const regions = useMemo(
+    () =>
+      [...new Set(all.map((g) => g.state))].sort().map((state) => {
+        const members = all.filter((g) => g.state === state);
+        return { state, members, ...mainCluster(state, members) };
+      }),
+    [all],
+  );
+  const home =
+    all.find((g) => initialFavorites.includes(g.name)) ??
+    all.find((g) => g.name === "Mirrabooka") ??
+    all[0];
+  const [target, jump] = useState<{ state: string; gym?: string }>({
+    state: "",
+  });
+  const [id, setId] = useState(home.id);
   const [slot, setSlot] = useState<number | null>(null);
-  const now = picked.series.length - 1,
-    hour = slot == null || slot >= now ? now : slot;
+  const region = regions.find((r) => r.state === target.state);
+  const gyms = region?.members ?? all;
+  const picked = gyms.find((g) => g.id === id) ?? gyms[0];
+  const { time, date, zone } = picked;
+  const now = picked.series.length - 1;
+  const hour = slot == null || slot >= now ? now : slot;
+  function select(id: string) {
+    const gym = all.find((g) => g.id === id);
+    if (!gym) return;
+    if (gym.state !== picked.state) setSlot(null);
+    setId(id);
+    jump({ state: gym.state, gym: id });
+  }
+  function chooseState(state: string) {
+    const r = regions.find((r) => r.state === state);
+    if (!r) return;
+    const first =
+      r.points.find((g) => isFavorite(g.name)) ??
+      r.points.find((g) => g.name === "Mirrabooka") ??
+      r.points[0];
+    setId(first.id);
+    setSlot(null);
+    jump({ state });
+  }
+  function changeHour(next: number | null) {
+    if (!region) jump({ state: picked.state, gym: picked.id });
+    setSlot(next);
+  }
   const timeline = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const track = timeline.current;
@@ -240,7 +97,9 @@ export default function Replay({
   const label = hour === now ? time : hourLabel(hour);
   const leaders = gyms
     .flatMap((g) => {
-      const value = g.series[hour]?.percentage;
+      if (hour === now && g.closed) return [];
+      const value =
+        g.series[hour === now ? g.series.length - 1 : hour]?.percentage;
       return value == null ? [] : [{ g, value }];
     })
     .sort((a, b) => a.value - b.value)
@@ -250,20 +109,47 @@ export default function Replay({
   return (
     <div className="tracker signal hybrid replay">
       <div className="replay-view">
+        <nav className="map-regions" aria-label="Jump to a state">
+          <button
+            aria-pressed={!region}
+            onClick={() => {
+              jump({ state: "" });
+              setSlot(null);
+            }}
+          >
+            Australia <small>{all.length}</small>
+          </button>
+          {regions.map((r) => (
+            <button
+              key={r.state}
+              aria-pressed={r === region}
+              onClick={() => chooseState(r.state)}
+            >
+              {r.state} {r.city && <span>{r.city}</span>}{" "}
+              <small>{r.members.length}</small>
+            </button>
+          ))}
+        </nav>
         <div className="replay-body">
           <section className="replay-map">
-            <PerthMap
-              key={picked.id}
-              zoom={zoom}
-              setZoom={setZoom}
-              gyms={gyms}
-              picked={picked}
-              pick={(g) => select(g.id)}
-              hour={hour}
-            />
+            {region ? (
+              <AustraliaMap
+                gyms={gyms}
+                picked={picked}
+                target={target}
+                pick={select}
+                hour={hour === now ? null : hour}
+              />
+            ) : (
+              <NationalMap
+                regions={regions}
+                active={picked.state}
+                choose={chooseState}
+              />
+            )}
             <div className="map-key">
               <Users size={17} />
-              Members · {label}
+              {region ? "Members · " + label + " " + zone : "Gyms by state"}
               {hour !== now && " average"}
             </div>
           </section>
@@ -299,11 +185,13 @@ export default function Replay({
               </span>
             </div>
             <p>
-              {current
-                ? current.count +
-                  " members · " +
-                  (hour === now ? "Latest count" : label + " average")
-                : "No reading for this hour"}
+              {picked.closed && hour === now
+                ? "Closed · Latest recorded count"
+                : current
+                  ? current.count +
+                    " members · " +
+                    (hour === now ? "Latest count" : label + " average")
+                  : "No reading for this hour"}
             </p>
             <Link
               className="primary"
@@ -311,7 +199,11 @@ export default function Replay({
             >
               Gym details <ArrowUpRight size={17} />
             </Link>
-            <h2>Quietest at {label}</h2>
+            <h2>
+              {region
+                ? "Quietest in " + region.state + " at " + label
+                : "Quietest across Australia"}
+            </h2>
             <div className="leaders">
               {leaders.length ? (
                 leaders.map(({ g, value }) => (
@@ -335,13 +227,13 @@ export default function Replay({
         <section className="time-panel">
           <div className="time-title">
             <h1>
-              {picked.name} {date}
+              {picked.name} {date} · {zone}
             </h1>
             <div className="stepper">
               <button
                 aria-label="Previous hour"
                 disabled={!hour}
-                onClick={() => setSlot(hour - 1)}
+                onClick={() => changeHour(hour - 1)}
               >
                 <ChevronLeft />
               </button>
@@ -349,7 +241,7 @@ export default function Replay({
               <button
                 aria-label="Next hour"
                 disabled={hour === now}
-                onClick={() => setSlot(hour + 1 === now ? null : hour + 1)}
+                onClick={() => changeHour(hour + 1 === now ? null : hour + 1)}
               >
                 <ChevronRight />
               </button>
@@ -361,7 +253,15 @@ export default function Replay({
             role="group"
             aria-label="Hourly member averages and latest count"
           >
-            {picked.series.map((r, i) => {
+            {Array.from({ length: 24 }, (_, i) => {
+              const r = picked.series[i];
+              if (i > now)
+                return (
+                  <div className="pending-hour" aria-hidden="true" key={i}>
+                    <span />
+                    <small>{hourLabel(i)}</small>
+                  </div>
+                );
               const t = i === now ? "Now" : hourLabel(i);
               return (
                 <button
@@ -370,7 +270,7 @@ export default function Replay({
                     t + ", " + (r ? r.count + " members" : "no reading")
                   }
                   aria-pressed={hour === i}
-                  onClick={() => setSlot(i === now ? null : i)}
+                  onClick={() => changeHour(i === now ? null : i)}
                 >
                   <span
                     data-count={r?.count ?? "—"}

@@ -185,39 +185,11 @@
 .hybrid .night-map:active {
   cursor: grabbing;
 }
-.hybrid .terrain {
-  position: absolute;
-  background: url(/replay/perth-night.webp) center/100% 100%;
-}
-.hybrid .district {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  color: hsl(216 16% 72%);
-  font-weight: 550;
-  font-size: 13px;
-  white-space: nowrap;
-  pointer-events: none;
-  text-shadow: 0 1px 2px var(--paper);
-}
-.hybrid .d0 {
-  font: 700 22px var(--title);
-  letter-spacing: 0.03em;
-}
-.hybrid .d1 {
-  white-space: normal;
-  max-width: 8ch;
-  text-align: center;
-  letter-spacing: 0.08em;
-  font:
-    italic 17px Georgia,
-    serif;
-  color: hsl(208 34% 65%);
-}
 .hybrid .map-tools {
   position: absolute;
   right: 18px;
   top: 18px;
-  z-index: 5;
+  z-index: 900;
   display: grid;
   border-radius: 12px;
   background: var(--panel);
@@ -234,35 +206,6 @@
   color: var(--dim);
   opacity: 0.5;
   cursor: default;
-}
-.hybrid .credit {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  background: hsl(216 24% 7%/0.88);
-  padding: 3px 7px;
-  color: var(--dim);
-  font-size: 11px;
-  cursor: default;
-  z-index: 4;
-}
-.hybrid .credit a {
-  color: inherit;
-}
-.hybrid .marker {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  color: var(--level);
-  z-index: 1;
-  font: 700 15px var(--title);
-  white-space: nowrap;
-}
-.hybrid .marker:is(:hover, :focus-visible, [aria-pressed="true"]) {
-  z-index: 3;
-}
-.hybrid .marker:hover {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
 }
 .hybrid .gym-picker {
   position: relative;
@@ -338,10 +281,6 @@
 .replay .night-map {
   min-height: 606px;
 }
-.replay .terrain {
-  background-color: hsl(215 14% 25%);
-  background-blend-mode: luminosity;
-}
 .replay .map-key {
   display: flex;
   align-items: center;
@@ -356,27 +295,6 @@
 }
 .replay .map-key svg {
   color: var(--accent);
-}
-.replay .marker {
-  border-radius: 50%;
-  background: var(--paper);
-}
-.replay .marker span {
-  display: grid;
-  place-items: center;
-  width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
-  border: 1.5px solid var(--level);
-  background: color-mix(in srgb, var(--level) 15%, transparent);
-}
-.replay .marker[aria-pressed="true"] span {
-  background: var(--revo);
-  color: var(--on-revo);
-  border-color: var(--on-revo);
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-  font-size: 20px;
 }
 .replay .replay-stats {
   background: var(--surface);
@@ -523,15 +441,6 @@
   .replay .night-map {
     min-height: 392px;
   }
-  .replay .marker span {
-    width: calc(var(--size) * 0.7);
-    height: calc(var(--size) * 0.7);
-    font-size: 12px;
-  }
-  .replay .marker[aria-pressed="true"] span {
-    font-size: 15px;
-    outline-offset: 2px;
-  }
   .replay .map-key {
     font-size: 12px;
     padding: 8px;
@@ -609,9 +518,7 @@
 .replay .moment {
   flex-wrap: wrap;
 }
-.replay .terrain {
-  overflow: hidden;
-}
+
 @container (max-width:780px) {
   .replay .timeline button {
     min-width: 22px;
@@ -620,4 +527,6 @@
     min-width: 30px;
   }
 }
-.replay .timeline { position:relative; }
+.replay .timeline {
+  position: relative;
+}

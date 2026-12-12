@@ -885,10 +885,10 @@ export const clearDataCaches = (): void => {
     gymTrendCache.clear();
 };
 
-// Only completed Perth hours are cached. The current reading comes from the snapshot.
-export const replayHistory = unstable_cache(async (ids: string[], end: string) => {
+// Only completed local hours are cached. The current reading comes from the snapshot.
+export const replayHistory = unstable_cache(async (ids: string[], end: string, zone: string) => {
     const pb = createPublicPb();
-    const until = dayjs.utc(end).tz("Australia/Perth");
+    const until = dayjs.utc(end).tz(zone);
     const start = until.startOf("day");
     const hours = until.hour();
     const buckets = ids.map(() => Array.from({length: hours}, () => ({
@@ -904,8 +904,13 @@ export const replayHistory = unstable_cache(async (ids: string[], end: string) =
             }),
             batch: 1000,
         });
+        const indices = new Map(ids.map((id, index) => [id, index]));
+        // Bucket by wall time so the spring DST gap stays empty and repeated hours merge.
+        const clock = new Intl.DateTimeFormat("en-GB", {timeZone:zone,hour:"2-digit",hourCycle:"h23"});
         for (const row of rows) {
-            const bucket = buckets[ids.indexOf(row.gym_id)]?.[dayjs.utc(row.created).diff(start,"hour")];
+            const index = indices.get(row.gym_id);
+            if (index === undefined) continue;
+            const bucket = buckets[index][Number(clock.format(dayjs.utc(row.created).valueOf()))];
             if (!bucket || row.count == null) continue;
             bucket.count += Number(row.count);
             bucket.samples++;
@@ -919,4 +924,4 @@ export const replayHistory = unstable_cache(async (ids: string[], end: string) =
         count: Math.round(b.count / b.samples),
         percentage: b.percentages ? b.percentage / b.percentages : null,
     } : null));
-}, ["perth-replay"], {revalidate: 300});
+}, ["state-replay"], {revalidate: 300});
