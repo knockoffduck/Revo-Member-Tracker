@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
@@ -17,11 +18,11 @@ export type SessionUser = {
 /**
  * Returns the current Better Auth session (or null when signed out).
  */
-export async function getSession() {
+export const getSession = cache(async function getSession() {
 	return await auth.api.getSession({
 		headers: await headers(),
 	});
-}
+});
 
 function normalizePreferences(value: unknown): string[] {
 	return Array.isArray(value) ? (value as unknown[]).filter((v): v is string => typeof v === "string") : [];
@@ -43,7 +44,7 @@ export async function getGymPreferencesForUser(userId: string): Promise<string[]
  * Better Auth (session) + MySQL (gym preferences) so user accounts, logins and
  * passwords remain in MySQL while app data lives in PocketBase.
  */
-export async function getCurrentUser(): Promise<SessionUser | null> {
+export const getCurrentUser = cache(async function getCurrentUser(): Promise<SessionUser | null> {
 	const session = await getSession();
 	const sessionUser = session?.user;
 	if (!sessionUser) return null;
@@ -57,4 +58,4 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
 		isAdmin: Boolean((sessionUser as { isAdmin?: boolean }).isAdmin),
 		gymPreferences,
 	};
-}
+});

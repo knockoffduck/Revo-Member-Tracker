@@ -2,7 +2,15 @@ import PocketBase from "pocketbase";
 
 const url = process.env.POCKETBASE_URL ?? process.env.NEXT_PUBLIC_POCKETBASE_URL ?? "https://pb.dvcklab.work";
 
-export const createPublicPb = (): PocketBase => new PocketBase(url);
+export const createPublicPb = (): PocketBase => {
+	const pb = new PocketBase(url);
+	pb.beforeSend = (url, options) => {
+		const deadline = AbortSignal.timeout(8000);
+		options.signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+		return { url, options };
+	};
+	return pb;
+};
 
 // Cache the admin auth TOKEN (not a per-instance auth promise). Each call gets a
 // fresh PocketBase instance and applies the cached token synchronously, so

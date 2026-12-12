@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import dayjs from "dayjs";
 import { fetchGymTrends, getGymMeta, getGymLiveSnapshot, getGymStats } from "@/lib/fetchData";
 import { getCurrentUser } from "@/lib/current-user";
@@ -39,7 +40,9 @@ export default async function GymContent({
           isAuthenticated={!!user}
         />
       </GymDayContent>
-      <NearbyGymsCard gymName={gymName} />
+      <Suspense fallback={<p role="status">Loading nearby gyms…</p>}>
+        <NearbyGymsCard gymName={gymName} />
+      </Suspense>
 
       {gymMeta && (
         <GymInfoCard

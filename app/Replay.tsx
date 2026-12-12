@@ -23,6 +23,7 @@ const AustraliaMap = dynamic(() => import("./AustraliaMap"), {
 });
 type Props = {
   gyms: ReplayPin[];
+  history: Promise<import("@/lib/replay-history").History>;
   initialFavorites: string[];
   isAuthenticated: boolean;
 };
@@ -31,10 +32,21 @@ const level = (p?: number | null) =>
   p == null ? "Unknown" : getCrowdLevelMeta(p).label;
 const hourLabel = (n: number) => (n % 12 || 12) + (n < 12 ? "am" : "pm");
 export default function Replay({
-  gyms: all,
+  gyms: live,
+  history,
   initialFavorites,
   isAuthenticated,
 }: Props) {
+  const [loaded, setLoaded] = useState<{ source: Props["history"]; rows: Awaited<Props["history"]> }>();
+  useEffect(() => {
+    let active = true;
+    history.then(rows => { if (active) setLoaded({ source: history, rows }); });
+    return () => { active = false; };
+  }, [history]);
+  const rows = loaded?.source === history ? loaded.rows : undefined;
+  const all = useMemo(() => rows ? live.map(g => rows[g.id]
+    ? { ...g, series: [...rows[g.id], g.series[g.series.length - 1]] }
+    : g) : live, [live, rows]);
   const { isFavorite, toggleFavorite } = useFavorites({
     initialFavorites,
     isAuthenticated,
@@ -91,19 +103,19 @@ export default function Replay({
     if (track && selected)
       track.scrollLeft =
         selected.offsetLeft - (track.clientWidth - selected.offsetWidth) / 2;
-  }, [hour]);
+  }, [hour, rows]);
   const current = picked.series[hour],
     p = current?.percentage;
   const label = hour === now ? time : hourLabel(hour);
-  const leaders = gyms
+  const ranked = useMemo(() => gyms
     .flatMap((g) => {
       if (hour === now && g.closed) return [];
       const value =
         g.series[hour === now ? g.series.length - 1 : hour]?.percentage;
       return value == null ? [] : [{ g, value }];
     })
-    .sort((a, b) => a.value - b.value)
-    .slice(0, 4);
+    .sort((a, b) => a.value - b.value), [gyms, hour, now]);
+  const leaders = ranked.slice(0, 4);
   const max = Math.max(1, ...picked.series.map((r) => r?.count ?? 0));
   const favorite = isFavorite(picked.name);
   return (
@@ -232,7 +244,7 @@ export default function Replay({
             <div className="stepper">
               <button
                 aria-label="Previous hour"
-                disabled={!hour}
+                disabled={!hour || !rows?.[picked.id]}
                 onClick={() => changeHour(hour - 1)}
               >
                 <ChevronLeft />
@@ -247,6 +259,9 @@ export default function Replay({
               </button>
             </div>
           </div>
+          {!rows?.[picked.id] && (
+            <small role="status">{rows ? "Hourly history unavailable" : "Loading hourly history…"}</small>
+          )}
           <div
             ref={timeline}
             className="timeline"
@@ -269,6 +284,7 @@ export default function Replay({
                   aria-label={
                     t + ", " + (r ? r.count + " members" : "no reading")
                   }
+                  disabled={i !== now && !rows?.[picked.id]}
                   aria-pressed={hour === i}
                   onClick={() => changeHour(i === now ? null : i)}
                 >

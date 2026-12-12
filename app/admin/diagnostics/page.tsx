@@ -62,6 +62,27 @@ function HealthCard() {
 	);
 }
 
+function PerformanceCard() {
+	const c = useApiCall("/admin/performance", { method: "GET" });
+	return (
+		<ApiCallCard
+			title="API performance"
+			description="Request counts, latency, database timings and replay cache activity since startup."
+			endpoint="/admin/performance"
+			status={c.status}
+			elapsedMs={c.elapsedMs}
+			progress={c.progress}
+			logs={c.logs}
+			response={c.response}
+			errorMessage={c.errorMessage}
+			httpStatus={c.httpStatus}
+			onRun={c.start}
+			onCancel={c.cancel}
+			onReset={c.reset}
+		/>
+	);
+}
+
 function UpdateGymsCard() {
 	const c = useApiCall("/gyms/update", { method: "GET", streamSse: true });
 	return (
@@ -247,6 +268,7 @@ export default function DiagnosticsPage() {
 				</CardHeader>
 				<CardContent className="grid grid-cols-1 gap-4">
 					<HealthCard />
+					<PerformanceCard />
 					<LatestStatsCard />
 				</CardContent>
 			</Card>

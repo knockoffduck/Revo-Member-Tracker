@@ -1,7 +1,6 @@
 import { getDataFreshness, getGyms } from "@/lib/fetchData";
 import GymList from "./GymList";
 import JsonLd from "@/app/components/JsonLd";
-import { GymResponse } from "./_types";
 import { getCurrentUser } from "@/lib/current-user";
 import type { Metadata } from "next";
 
@@ -27,24 +26,18 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-    let response: GymResponse | undefined = undefined;
-    let fetchError: string | null = null;
-
-    // getCurrentUser() already loads gym preferences with the session, so derive
-    // the flags from it instead of issuing two extra MySQL round-trips.
-    const user = await getCurrentUser();
+    const [user, response, freshness] = await Promise.all([
+        getCurrentUser(),
+        getGyms(undefined, { key: "percentage", direction: "asc" }, true).catch(error => {
+            console.error("Failed to fetch gyms:", error);
+            return undefined;
+        }),
+        getDataFreshness(),
+    ]);
+    const fetchError = response ? null : "Could not load gym data. Please try again later.";
     const userId = user?.id;
     const userFavorites = user?.gymPreferences ?? [];
     const hasPreferences = userFavorites.length > 0;
-
-    try {
-        response = await getGyms(undefined, { key: "percentage", direction: "asc" }, true);
-    } catch (error) {
-        console.error("Failed to fetch gyms:", error);
-        fetchError = "Could not load gym data. Please try again later.";
-    }
-
-    const freshness = await getDataFreshness();
 
     return (
         <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 sm:py-9 ">

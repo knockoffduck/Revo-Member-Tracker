@@ -3,15 +3,12 @@ import { Clock } from "lucide-react";
 import Link from "next/link";
 import TrackerNav from "./TrackerNav";
 import AccountButton from "./AccountButton";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getSession } from "@/lib/current-user";
 import { Button } from "@/components/ui/button";
 import HeaderMobileNav from "./HeaderMobileNav";
 
 export default async function Header() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getSession();
   const isAdmin = (session?.user as { isAdmin?: boolean })?.isAdmin ?? false;
 
   return (

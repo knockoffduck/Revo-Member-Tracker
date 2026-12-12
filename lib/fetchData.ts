@@ -1,3 +1,5 @@
+import { readingAge } from "./freshness";
+import { hoursFor } from "./replay-history";
 import { sortGyms } from "./sortGyms";
 import { Gym, GymResponse } from "@/app/gyms/_types";
 import dayjs from "dayjs";
@@ -178,7 +180,7 @@ const fetchSnapshotFromPocketBase = async (): Promise<Snapshot> => {
 
     // Find the timestamp of the most recent entry
     const latestPage = await pb.collection("Revo_Gym_Count").getList(1, 1, {
-        sort: "-created",
+        sort: "-created", skipTotal: true, fields: "created",
     });
 
     const latestTimestamp = latestPage.items[0]?.created;
@@ -186,14 +188,12 @@ const fetchSnapshotFromPocketBase = async (): Promise<Snapshot> => {
         throw new Error("No entries found in the database");
     }
 
-    // Fetch all count records for the latest timestamp.
-    // Use a minute-wide range so the query can use the created index
-    // (LIKE/regex filters cannot use a B-tree index on a 6M-row table).
-    const minutePrefix = latestTimestamp.slice(0, 16);
+    // The API commits one transaction with one exact timestamp per scrape.
     const latestRecords = await pb.collection("Revo_Gym_Count").getFullList<PbRecord>({
-        filter: `created>='${minutePrefix}:00' && created<='${minutePrefix}:59'`,
+        filter: pb.filter("created={:timestamp}", { timestamp: latestTimestamp }),
         batch: 200,
     });
+    if (!latestRecords.length) throw new Error("Empty snapshot");
 
     // Fetch active gym metadata for all referenced gyms
     const gymIds = [...new Set(latestRecords.map((r) => String(r.gym_id)).filter(Boolean))];
@@ -213,6 +213,7 @@ const fetchSnapshotFromPocketBase = async (): Promise<Snapshot> => {
         .filter((record) => gymMetaMap.has(String(record.gym_id)))
         .map((record) => mapGym(record, gymMetaMap.get(String(record.gym_id))!));
 
+    if (!data.length) throw new Error("Snapshot has no active gyms");
     return { timestamp: latestTimestamp, data };
 };
 
@@ -229,6 +230,12 @@ const getLatestSnapshot = async (): Promise<Snapshot> => {
                 snapshotCache = { value, expiresAt: Date.now() + SNAPSHOT_TTL_MS };
                 return value;
             })
+            .catch(error => {
+                if (!snapshotCache) throw error;
+                console.warn("Serving previous snapshot after read failure", error);
+                snapshotCache.expiresAt = Date.now() + 10000;
+                return snapshotCache.value;
+            })
             .finally(() => {
                 snapshotPromise = null;
             });
@@ -240,15 +247,7 @@ const getLatestSnapshot = async (): Promise<Snapshot> => {
 /** Minutes without a new reading before the site stops calling the numbers live. */
 export const STALE_AFTER_MINUTES = Number(process.env.STALE_AFTER_MINUTES ?? 20);
 
-/**
- * Revo's own member-counter portal — the page the scraper reads. When it goes
- * away, every gym reading stops at once, so it is the thing worth naming in
- * the outage notice.
- */
-const OFFICIAL_COUNTER_URL = "https://revocentral.revofitness.com.au/portal/club-counter.php";
-
-/** How often the site re-tests Revo's counter while readings are paused. */
-export const UPSTREAM_RECHECK_MINUTES = 30;
+const trackerApi = process.env.TRACKER_API_URL ?? "https://revotrackerapi.dvcklab.com";
 
 export type UpstreamStatus = {
     /** False when the portal is unreachable or no longer serves the counter. */
@@ -266,47 +265,17 @@ export type DataFreshness = {
     upstream: UpstreamStatus | null;
 };
 
-/** PocketBase returns "2026-10-27 04:15:00.123Z"; V8 wants the T. */
-const parsePbTimestamp = (value: string): number =>
-    new Date(value.replace(" ", "T")).getTime();
-
-const probeUpstream = async (): Promise<UpstreamStatus> => {
-    const checkedAt = new Date().toISOString();
-
+const getUpstreamStatus = unstable_cache(async (): Promise<UpstreamStatus | null> => {
     try {
-        const response = await fetch(OFFICIAL_COUNTER_URL, {
-            redirect: "follow",
-            cache: "no-store",
-            signal: AbortSignal.timeout(8000),
-            headers: {
-                accept: "text/html,application/xhtml+xml",
-                "user-agent":
-                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15",
-            },
+        const response = await fetch(`${trackerApi}/gyms/counter-status`, {
+            signal: AbortSignal.timeout(800), cache: "no-store",
         });
-
-        // The portal serves its "404 Error." page to anonymous requests even
-        // while the scraper's authenticated session is reading fine, so a 4xx
-        // is normal. Only a transport failure or a server error means Revo
-        // itself is down.
-        return { reachable: response.status < 500, checkedAt };
-    } catch {
-        // Unreachable host, expired certificate or a timeout all mean the same
-        // thing for us: the official counter is not answering.
-        return { reachable: false, checkedAt };
-    }
-};
-
-/**
- * Re-checks Revo's counter at most once every UPSTREAM_RECHECK_MINUTES. The
- * cache is what keeps an outage page from hammering a portal that is already
- * broken, while still noticing on its own when the counter comes back.
- */
-const getUpstreamStatus = unstable_cache(
-    probeUpstream,
-    ["official-counter-status"],
-    { revalidate: UPSTREAM_RECHECK_MINUTES * 60 },
-);
+        if (!response.ok) return null;
+        const result = await response.json();
+        return typeof result?.reachable === "boolean" && Date.now() - Date.parse(result.checkedAt) < 3600000
+            ? result : null;
+    } catch { return null; }
+}, ["counter-health"], { revalidate: 60 });
 
 /**
  * How old the newest reading is. A failed lookup reports fresh rather than
@@ -315,14 +284,9 @@ const getUpstreamStatus = unstable_cache(
 export const getDataFreshness = async (): Promise<DataFreshness> => {
     try {
         const { timestamp } = await getLatestSnapshot();
-        const updatedAt = parsePbTimestamp(timestamp);
-        if (!Number.isFinite(updatedAt)) {
-            return { updatedAt: null, ageMinutes: 0, stale: false, upstream: null };
-        }
-
-        const ageMinutes = Math.max(0, Math.floor((Date.now() - updatedAt) / 60000));
-        const stale = ageMinutes >= STALE_AFTER_MINUTES;
-
+        const age = readingAge(timestamp, STALE_AFTER_MINUTES);
+        if (!age) return { updatedAt: null, ageMinutes: 0, stale: false, upstream: null };
+        const { ageMinutes, stale } = age;
         return {
             updatedAt: timestamp,
             ageMinutes,
@@ -442,21 +406,8 @@ export const getGymLiveSnapshot = async (
             return null;
         }
 
-        const pb = createPublicPb();
-        const records = await pb.collection("Revo_Gym_Count").getList<PbRecord>(1, 1, {
-            filter: pb.filter("gym_id={:gymId}", { gymId: resolvedGymMeta.id }),
-            sort: "-created",
-        });
-
-        const latestRow = records.items[0];
-        if (!latestRow) {
-            return null;
-        }
-
-        return {
-            ...mapGym(latestRow, resolvedGymMeta),
-            gymName,
-        };
+        const snapshot = await getLatestSnapshot();
+        return snapshot.data.find(gym => gym.gymId === resolvedGymMeta.id) ?? null;
     } catch (error) {
         console.error(`Error fetching live gym snapshot for ${gymName}:`, error);
         return null;
@@ -488,6 +439,7 @@ export const getAllTrends = async (): Promise<Record<string, GymTrend[]>> => {
             trendsCachePromise = (async () => {
                 const startedAt = performance.now();
                 const response = await fetch("https://revotrackerapi.dvcklab.com/gyms/trends", {
+                    signal: AbortSignal.timeout(8000),
                     cache: "no-store",
                 });
 
@@ -532,16 +484,25 @@ const GYM_TREND_TTL_MS = 30 * 60 * 1000;
  * The all-gyms endpoint returns roughly 2.5 MB, which every gym page used to
  * download to read one gym's slice. The API exposes the same data per gym.
  */
+const pendingTrends = new Map<string, Promise<GymTrend[]>>();
 export const fetchGymTrends = async (gymId: string): Promise<GymTrend[]> => {
     const cached = gymTrendCache.get(gymId);
     if (cached && cached.expiresAt > Date.now()) {
         return cached.data;
     }
 
+    const pending = pendingTrends.get(gymId);
+    if (pending) return pending;
+    const request = loadGymTrends(gymId).finally(() => pendingTrends.delete(gymId));
+    pendingTrends.set(gymId, request);
+    return request;
+};
+
+async function loadGymTrends(gymId: string): Promise<GymTrend[]> {
     try {
         const response = await fetch(
-            `https://revotrackerapi.dvcklab.com/gyms/trends/${encodeURIComponent(gymId)}`,
-            { cache: "no-store" },
+            `${trackerApi}/gyms/trends/${encodeURIComponent(gymId)}`,
+            { cache: "no-store", signal: AbortSignal.timeout(3500) },
         );
 
         if (!response.ok) {
@@ -561,9 +522,11 @@ export const fetchGymTrends = async (gymId: string): Promise<GymTrend[]> => {
         return json.data as GymTrend[];
     } catch (error) {
         console.error(`Error fetching trend for gym ${gymId}:`, error);
-        return [];
+        const previous = gymTrendCache.get(gymId);
+        if (previous) previous.expiresAt = Date.now() + 30000;
+        return previous?.data ?? [];
     }
-};
+}
 
 export const getGymTrend = async (
     gymId: string,
@@ -667,19 +630,8 @@ export const getNearbyGyms = async (
     maxResults: number = 5
 ): Promise<NearbyGym[]> => {
     try {
-        const pb = createPublicPb();
-
-        const referenceGym = await pb.collection("Revo_Gyms").getList(1, 1, {
-            filter: pb.filter("name={:name}", { name: gymName }),
-        });
-
-        if (!referenceGym.items.length) {
-            console.warn(`Reference gym not found: ${gymName}`);
-            return [];
-        }
-
-        const refRecord = referenceGym.items[0];
-        const refMeta = mapGymMeta(refRecord);
+        const refMeta = await fetchGymMeta(gymName);
+        if (!refMeta) return [];
 
         let refLat = refMeta.latitude;
         let refLng = refMeta.longitude;
@@ -694,43 +646,9 @@ export const getNearbyGyms = async (
             refLng = coords.lng;
         }
 
-        // Get the latest timestamp
-        const latestPage = await pb.collection("Revo_Gym_Count").getList(1, 1, {
-            sort: "-created",
-        });
-        const latestTimestamp = latestPage.items[0]?.created;
-        if (!latestTimestamp) {
-            return [];
-        }
-
-        const minutePrefix = latestTimestamp.slice(0, 16);
-        const allRecords = await pb.collection("Revo_Gym_Count").getFullList<PbRecord>({
-            filter: pb.filter(
-                "created>={:start} && created<={:end} && gym_id!={:refId}",
-                { start: `${minutePrefix}:00`, end: `${minutePrefix}:59`, refId: refRecord.id },
-            ),
-            batch: 200,
-        });
-
-        const gymIds = [...new Set(allRecords.map((r) => String(r.gym_id)).filter(Boolean))];
-        const gymMetaMap = new Map<string, GymMeta>();
-        if (gymIds.length > 0) {
-            const metaFilterParts = [buildInFilter(pb, "id", gymIds), "active=true"];
-            const metaRecords = await pb.collection("Revo_Gyms").getFullList<PbRecord>({
-                filter: metaFilterParts.join(" && "),
-                batch: 200,
-            });
-            for (const record of metaRecords) {
-                gymMetaMap.set(String(record.id), mapGymMeta(record));
-            }
-        }
-
         const nearbyGyms: NearbyGym[] = [];
-
-        for (const record of allRecords) {
-            const meta = gymMetaMap.get(String(record.gym_id));
-            if (!meta) continue;
-
+        for (const meta of (await getLatestSnapshot()).data) {
+            if (meta.gymId === refMeta.id) continue;
             let gymLat = meta.latitude;
             let gymLng = meta.longitude;
 
@@ -745,8 +663,8 @@ export const getNearbyGyms = async (
 
             if (distance <= radiusKm) {
                 nearbyGyms.push({
-                    gymName: String(record.gym_name ?? meta.name),
-                    percentage: Number(record.percentage ?? 0),
+                    gymName: meta.gymName,
+                    percentage: meta.percentage ?? 0,
                     distanceKm: Math.round(distance * 10) / 10,
                     state: meta.state,
                 });
@@ -799,41 +717,8 @@ export const getNearbyGymsByPostcode = async (
         const refLat = coords.lat;
         const refLng = coords.lng;
 
-        const pb = createPublicPb();
-
-        const latestPage = await pb.collection("Revo_Gym_Count").getList(1, 1, {
-            sort: "-created",
-        });
-        const latestTimestamp = latestPage.items[0]?.created;
-        if (!latestTimestamp) {
-            return [];
-        }
-
-        const minutePrefix = latestTimestamp.slice(0, 16);
-        const allRecords = await pb.collection("Revo_Gym_Count").getFullList<PbRecord>({
-            filter: `created>='${minutePrefix}:00' && created<='${minutePrefix}:59'`,
-            batch: 200,
-        });
-
-        const gymIds = [...new Set(allRecords.map((r) => String(r.gym_id)).filter(Boolean))];
-        const gymMetaMap = new Map<string, GymMeta>();
-        if (gymIds.length > 0) {
-            const metaFilterParts = [buildInFilter(pb, "id", gymIds), "active=true"];
-            const metaRecords = await pb.collection("Revo_Gyms").getFullList<PbRecord>({
-                filter: metaFilterParts.join(" && "),
-                batch: 200,
-            });
-            for (const record of metaRecords) {
-                gymMetaMap.set(String(record.id), mapGymMeta(record));
-            }
-        }
-
         const nearbyGyms: NearbyGym[] = [];
-
-        for (const record of allRecords) {
-            const meta = gymMetaMap.get(String(record.gym_id));
-            if (!meta) continue;
-
+        for (const meta of (await getLatestSnapshot()).data) {
             let gymLat = meta.latitude;
             let gymLng = meta.longitude;
 
@@ -848,8 +733,8 @@ export const getNearbyGymsByPostcode = async (
 
             if (distance <= radiusKm) {
                 nearbyGyms.push({
-                    gymName: String(record.gym_name ?? meta.name),
-                    percentage: Number(record.percentage ?? 0),
+                    gymName: meta.gymName,
+                    percentage: meta.percentage ?? 0,
                     distanceKm: Math.round(distance * 10) / 10,
                     state: meta.state,
                 });
@@ -885,8 +770,23 @@ export const clearDataCaches = (): void => {
     gymTrendCache.clear();
 };
 
+export async function replayRollup() {
+    try {
+        const response = await fetch(`${trackerApi}/gyms/replay`, {
+            next: { revalidate: 60 }, signal: AbortSignal.timeout(2000),
+        });
+        return response.ok ? await response.json() : null;
+    } catch { return null; }
+}
+
+export function replayHistory(ids: string[], end: string, zone: string, rollup: Parameters<typeof hoursFor>[0]) {
+    const local = dayjs.utc(end).tz(zone);
+    return hoursFor(rollup, ids, local.valueOf(), local.format("YYYY-MM-DD"), local.hour())
+        ?? rawReplayHistory(ids, end, zone);
+}
+
 // Only completed local hours are cached. The current reading comes from the snapshot.
-export const replayHistory = unstable_cache(async (ids: string[], end: string, zone: string) => {
+const rawReplayHistory = unstable_cache(async (ids: string[], end: string, zone: string) => {
     const pb = createPublicPb();
     const until = dayjs.utc(end).tz(zone);
     const start = until.startOf("day");

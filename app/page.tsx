@@ -1,6 +1,6 @@
 import Link from "next/link";
 import dayjs from "dayjs";
-import { getDataFreshness, getGyms, replayHistory } from "@/lib/fetchData";
+import { getDataFreshness, getGyms, replayHistory, replayRollup } from "@/lib/fetchData";
 import { getCurrentUser } from "@/lib/current-user";
 import { gymAccess } from "@/lib/gym-hours";
 import { location } from "@/lib/replay-map";
@@ -25,55 +25,54 @@ export default async function Home() {
     groups.set(gym.timezone, group);
   }
   const latest = dayjs.utc(snapshot?.timestamp);
-  const regions = await Promise.all(
-    [...groups].map(async ([zone, group]) => {
-      const local = latest.tz(zone);
-      const end = latest
-        .subtract(local.minute(), "minute")
-        .startOf("minute")
-        .format("YYYY-MM-DD HH:mm:ss[Z]");
-      const history = await replayHistory(
-        group.map((g) => g.gymId),
-        end,
-        zone,
-      ).catch((error) => {
+  const rollup = replayRollup();
+  const regions = [...groups].map(([zone, group]) => {
+    const local = latest.tz(zone);
+    const end = latest
+      .subtract(local.minute(), "minute")
+      .startOf("minute")
+      .format("YYYY-MM-DD HH:mm:ss[Z]");
+    const ids = group.map(g => g.gymId);
+    const history = rollup.then(data => replayHistory(ids, end, zone, data))
+      .then(rows => ids.map((id, i) => [id, rows[i]] as const))
+      .catch(error => {
         console.error("Replay history unavailable", zone, error);
-        return null;
+        return [];
       });
-      const zoneLabel =
-        new Intl.DateTimeFormat("en-AU", {
-          timeZone: zone,
-          timeZoneName: "short",
-        })
-          .formatToParts(latest.toDate())
-          .find((p) => p.type === "timeZoneName")?.value ?? zone;
-      return {
-        history,
-        pins: group.flatMap((g, i) => {
-          const position = location(g);
-          if (!position) return [];
-          return [
-            {
-              ...position,
-              name: g.gymName,
-              closed: gymAccess(g, snapshot!.fetchedAt)?.closed ?? false,
-              id: g.gymId,
-              state: g.state,
-              series: [
-                ...(history?.[i] ?? []),
-                { count: g.count, percentage: g.percentage },
-              ],
-              time: local.format("h:mm a"),
-              zone: zoneLabel,
-              date: local.isSame(dayjs().tz(zone), "day")
-                ? "today"
-                : local.format("D MMM"),
-            },
-          ];
-        }),
-      };
-    }),
-  );
+    const zoneLabel =
+      new Intl.DateTimeFormat("en-AU", {
+        timeZone: zone,
+        timeZoneName: "short",
+      })
+        .formatToParts(latest.toDate())
+        .find((p) => p.type === "timeZoneName")?.value ?? zone;
+    return {
+      history,
+      pins: group.flatMap((g) => {
+        const position = location(g);
+        if (!position) return [];
+        return [
+          {
+            ...position,
+            name: g.gymName,
+            closed: gymAccess(g, snapshot!.fetchedAt)?.closed ?? false,
+            id: g.gymId,
+            state: g.state,
+            series: [
+              ...Array<null>(local.hour()).fill(null),
+              { count: g.count, percentage: g.percentage },
+            ],
+            time: local.format("h:mm a"),
+            zone: zoneLabel,
+            date: local.isSame(dayjs().tz(zone), "day")
+              ? "today"
+              : local.format("D MMM"),
+          },
+        ];
+      }),
+    };
+  });
+  const history = Promise.all(regions.map(r => r.history)).then(rows => Object.fromEntries(rows.flat()));
   const pins = regions
     .flatMap((r) => r.pins)
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -83,6 +82,7 @@ export default async function Home() {
       {pins.length ? (
         <Replay
           gyms={pins}
+          history={history}
           initialFavorites={user?.gymPreferences ?? []}
           isAuthenticated={!!user}
         />
@@ -91,9 +91,6 @@ export default async function Home() {
       )}
       <div className="flex flex-wrap items-center gap-4 border-t px-6 py-4 text-sm text-muted-foreground">
         <span>Australia · Approximate gym locations</span>
-        {regions.some((r) => !r.history) && (
-          <span>Some hourly history is unavailable</span>
-        )}
         <Link
           className="ml-auto text-foreground underline"
           href="/gyms?view=all"
