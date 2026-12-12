@@ -1,5 +1,6 @@
 "use client";
 
+import OfficialGymLink from "./OfficialGymLink";
 import { useEffect, useState } from "react";
 import { Heart, Clock, Maximize2, Dumbbell } from "lucide-react";
 import Link from "next/link";
@@ -87,18 +88,24 @@ export const LocationCard: React.FC<LocationCardProps> = ({
 
   return (
     <div className={`relative min-w-0 w-full group ${className || ""}`}>
-      <div className="h-full bg-card border border-border rounded-xl transition-colors hover:border-muted-foreground/40">
+      <div className="flex h-full flex-col bg-card border border-border rounded-xl transition-colors hover:border-muted-foreground/40">
         <Link
           href={`/gyms/${name}`}
           aria-label={`${name}${crowd ? `, ${crowd.label.toLowerCase()}, ${roundedPercentage}% full` : ", no recent reading"}`}
-          className="flex h-full flex-col rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="flex flex-1 flex-col rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           {/* --- HEADER --- */}
           <div className="p-5 pb-4 pr-14 flex justify-between items-start gap-3">
             <div className="min-w-0">
               <h2 className="break-words text-xl font-semibold tracking-tight">{name}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {gym.state} {gym.postcode || ""}
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+                <span>
+                  {gym.state} {gym.postcode || ""}
+                </span>
+                <span className="inline-flex items-center gap-1" title="Gym floor size">
+                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {size}m²
+                </span>
               </p>
             </div>
           </div>
@@ -158,23 +165,17 @@ export const LocationCard: React.FC<LocationCardProps> = ({
               </span>
             </div>
           )}
-
-          {/* --- FOOTER --- */}
-          <div className="mt-auto flex-wrap rounded-b-xl bg-muted/50 border-t border-border px-5 py-2.5 flex items-center justify-between text-xs text-muted-foreground">
-            <div className="flex items-center gap-1.5" title="Gym floor size">
-              <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{size}m²</span>
-            </div>
-
-            <div
-              className="flex items-center gap-1.5"
-              title={absoluteUpdated ? `Updated at ${absoluteUpdated}` : undefined}
-            >
-              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{relativeUpdated ? `Updated ${relativeUpdated}` : "Update time unknown"}</span>
-            </div>
-          </div>
         </Link>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 rounded-b-xl border-t border-border bg-muted/50 px-5 text-xs text-muted-foreground">
+          <OfficialGymLink gymName={name} />
+          <div
+            className="flex items-center gap-1.5"
+            title={absoluteUpdated ? `Updated at ${absoluteUpdated}` : undefined}
+          >
+            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{relativeUpdated ? `Updated ${relativeUpdated}` : "Update time unknown"}</span>
+          </div>
+        </div>
       </div>
 
       {/* Favourite sits outside the stretched link: no nested interactives. */}

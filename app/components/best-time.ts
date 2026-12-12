@@ -219,69 +219,46 @@ export function getTodayVerdict(args: {
   liveCount: number | null;
   estimatedCapacityValue: number;
   stale: boolean;
-  insight: string | null;
 }): BestTimeVerdict {
-  const { slots, nowTime, livePercentage, liveCount, estimatedCapacityValue, stale, insight } = args;
+  const { slots, nowTime, livePercentage, liveCount, estimatedCapacityValue, stale } = args;
   const quietWindow = findTypicalWindow(slots, "quietest", { fromTime: nowTime });
   const peakWindow = findTypicalWindow(slots, "busiest");
   const direction = typicalDirection(slots, nowTime);
 
-  const quietDetail = quietWindow
-    ? `Usually quietest ${formatWindowRange(quietWindow)} (about ${quietWindow.average} member${quietWindow.average === 1 ? "" : "s"}).`
-    : "Not enough history yet to pick a quiet hour for this weekday.";
+  const missingHistory = quietWindow ? null : "Not enough history to identify a quiet hour.";
 
   if (livePercentage == null || liveCount == null) {
     return {
       headline: "No live reading right now",
-      detail: quietDetail,
+      detail: missingHistory,
       quietWindow,
       peakWindow,
     };
   }
 
-  const prefix = stale ? "At the last update: " : "";
-  const directionNote =
-    direction === "falling"
-      ? " It is usually quietening down from here."
-      : direction === "rising"
-        ? " It usually gets busier from here."
-        : "";
+  const directionNote = direction === "falling"
+    ? "It usually gets quieter from here."
+    : direction === "rising" ? "It usually gets busier from here." : missingHistory;
 
   if (livePercentage < 30) {
     return {
-      headline: `${prefix}Go now, it is quiet (${livePercentage}% full).`,
-      detail: (insight ? `${insight}. ` : "") + quietDetail + directionNote,
+      headline: stale ? "Quiet at last update" : "Quiet now",
+      detail: directionNote,
       quietWindow,
       peakWindow,
     };
   }
 
-  if (livePercentage <= 70) {
-    const nextQuiet = findNextQuietWindow(slots, {
-      fromTime: nowTime,
-      estimatedCapacityValue,
-    });
-    return {
-      headline: `${prefix}Manageable now (${livePercentage}% full).`,
-      detail:
-        (nextQuiet
-          ? `Usually quieter from ${formatWindowRange(nextQuiet)}. `
-          : "") + quietDetail + directionNote,
-      quietWindow,
-      peakWindow,
-    };
-  }
-
+  const headline = livePercentage <= 70
+    ? (stale ? "Moderate at last update" : "Moderately busy now")
+    : (stale ? "Busy at last update" : "Busy now");
   const nextQuiet = findNextQuietWindow(slots, {
     fromTime: nowTime,
     estimatedCapacityValue,
   });
   return {
-    headline: `${prefix}Busy now (${livePercentage}% full). Wait if you can.`,
-    detail:
-      (nextQuiet
-        ? `Usually drops below busy from ${formatWindowRange(nextQuiet)}. `
-        : "It usually stays busy for the rest of today. ") + quietDetail,
+    headline,
+    detail: nextQuiet ? `Usually quieter from ${formatWindowRange(nextQuiet)}.` : directionNote,
     quietWindow,
     peakWindow,
   };

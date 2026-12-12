@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 /**
- * Mirrors the real detail order: verdict, day switcher, chart, week
+ * Mirrors the real detail order: verdict, chart, week
  * planner, then address/directions last. Heights match the settled page
  * so content does not jump when it arrives.
  */
@@ -17,13 +17,6 @@ export default function GymContentSkeleton() {
                     <Skeleton className="h-8 w-44 rounded-full bg-muted" />
                     <Skeleton className="h-8 w-40 rounded-full bg-muted" />
                 </div>
-            </div>
-
-            {/* Day switcher */}
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-card px-2 py-2">
-                <Skeleton className="h-11 w-11 rounded-lg bg-muted" />
-                <Skeleton className="h-4 w-32 bg-muted" />
-                <Skeleton className="h-11 w-11 rounded-lg bg-muted" />
             </div>
 
             {/* Chart */}

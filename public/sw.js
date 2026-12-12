@@ -16,7 +16,7 @@
  *  - Bump VERSION on a deploy that changes the shell so stale HTML is dropped.
  */
 
-const VERSION = "v4";
+const VERSION = "v5";
 const STATIC_CACHE = `revo-static-${VERSION}`;
 const PAGE_CACHE = `revo-pages-${VERSION}`;
 
@@ -75,10 +75,14 @@ function isCacheable(res) {
 }
 
 // Cache API keys: navigations arrive as mode:"navigate", which put() rejects.
-// Key every page by origin+pathname so it is stored and matched as a plain GET.
+// A dated gym view must never overwrite today's summary or another day.
 function pageKey(request) {
   const u = new URL(request.url);
-  return u.origin + u.pathname;
+  const date = u.searchParams.get("date");
+  const key = u.origin + u.pathname;
+  return u.pathname.startsWith("/gyms/") && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? key + "?date=" + date
+    : key;
 }
 
 // Every cache write goes through event.waitUntil(): without it the worker can

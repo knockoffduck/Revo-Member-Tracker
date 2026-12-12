@@ -26,7 +26,7 @@ export default async function Header() {
 							alt="Revo Tracker Logo"
 							width={400}
 							height={30}
-							className="h-8 w-40 sm:w-56 object-contain"
+							className="h-8 w-40 sm:w-56 object-contain dark:invert dark:hue-rotate-180"
 							priority
 						/>
 					</Link>

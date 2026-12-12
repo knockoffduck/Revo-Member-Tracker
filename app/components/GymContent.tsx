@@ -14,7 +14,6 @@ import { Gym } from "../gyms/_types";
 import DeferredGymChart from "@/app/components/DeferredGymChart";
 import GymInfoCard from "@/app/components/GymInfoCard";
 import NearbyGymsCard from "@/app/components/NearbyGymsCard";
-import GymDaySwitcher from "@/app/components/GymDaySwitcher";
 import BestTimeVerdict from "@/app/components/BestTimeVerdict";
 import FavoriteButton from "@/app/components/FavoriteButton";
 import WeekPlanner, { buildWeekOutlook } from "@/app/components/WeekPlanner";
@@ -22,7 +21,6 @@ import { getTrendInsight } from "@/app/components/gym-detail-utils";
 import {
   estimatedCapacity,
   findTypicalWindow,
-  formatWindowRange,
   getTodayVerdict,
   type BestTimeVerdict as Verdict,
 } from "@/app/components/best-time";
@@ -34,31 +32,24 @@ dayjs.extend(timezone);
 
 export default async function GymContent({
   gymName,
-  selectedDate,
+  date,
   stale = false,
 }: {
   gymName: string;
-  selectedDate?: string;
+  date: ReturnType<typeof resolveGymDate>;
   /** True when the newest reading is old; stops the copy claiming "live". */
   stale?: boolean;
 }) {
   const [gymMeta, user] = await Promise.all([getGymMeta(gymName), getCurrentUser()]);
   const timezone = gymMeta?.timezone || "Australia/Perth";
-  const { selectedDay, today } = resolveGymDate(timezone, selectedDate);
+  const { selectedDay, today } = date;
   const selectedDateStr = selectedDay.format("YYYY-MM-DD");
   const isToday = selectedDateStr === today;
   const isFuture = selectedDateStr > today;
-  const dateMeta = {
-    timezone,
-    selectedDate: selectedDateStr,
-    todayDate: today,
-    isToday,
-  };
-
   // One fetch covers the selected weekday's curve and the whole week
   // planner. Future days have no readings, so skip the stats query there.
   const [data, trendsAll, liveSnapshot] = await Promise.all([
-    isFuture ? Promise.resolve([] as Gym[]) : getGymStats(gymName, dateMeta.selectedDate, gymMeta ?? undefined),
+    isFuture ? Promise.resolve([] as Gym[]) : getGymStats(gymName, selectedDateStr, gymMeta ?? undefined),
     gymMeta?.id ? fetchGymTrends(gymMeta.id) : Promise.resolve([]),
     isToday ? getGymLiveSnapshot(gymName, gymMeta ?? undefined) : Promise.resolve(null),
   ]);
@@ -110,16 +101,11 @@ export default async function GymContent({
       liveCount: currentCount,
       estimatedCapacityValue: capacity,
       stale,
-      insight: trendInsight,
     });
   } else if (isFuture) {
     verdict = {
-      headline: typicalQuiet
-        ? `Typical ${weekdayName}: quietest ${formatWindowRange(typicalQuiet)}`
-        : `A typical ${weekdayName} (no quiet hour stands out)`,
-      detail: typicalPeak
-        ? `Usually busiest ${formatWindowRange(typicalPeak)} (about ${typicalPeak.average} members). Actual readings will appear on the day.`
-        : "Not enough history yet to pick a quiet hour for this weekday.",
+      headline: `Typical ${weekdayName} activity`,
+      detail: typicalQuiet ? "Actual readings will appear on the day." : "Not enough history to identify a quiet hour.",
       quietWindow: typicalQuiet,
       peakWindow: typicalPeak,
     };
@@ -141,15 +127,6 @@ export default async function GymContent({
     };
   }
 
-  const quietSummaryParts = [
-    verdict.quietWindow
-      ? `Usually quietest ${formatWindowRange(verdict.quietWindow)} (about ${verdict.quietWindow.average} member${verdict.quietWindow.average === 1 ? "" : "s"}).`
-      : null,
-    verdict.peakWindow
-      ? `Typical peak ${formatWindowRange(verdict.peakWindow)}.`
-      : null,
-  ].filter(Boolean);
-
   const localisedData = data.map((item: Gym) => {
     // Convert the database UTC time to the Gym's wall time, then fake UTC
     // so the Chart (which renders in UTC) displays correct wall clock time.
@@ -158,12 +135,12 @@ export default async function GymContent({
     return { ...item, created: fakeUtcString };
   });
 
-  const selectedDayLabel = dayjs(`${dateMeta.selectedDate}T00:00:00`).format("MMM D");
+  const selectedDayLabel = dayjs(`${selectedDateStr}T00:00:00`).format("MMM D");
   const chartDescription = isToday
-    ? "Today's activity vs Average"
+    ? `Today compared with a typical ${weekdayName}`
     : isFuture
       ? `Typical ${weekdayName} pattern`
-      : `Activity for ${selectedDayLabel} vs Average`;
+      : `${selectedDayLabel} compared with a typical ${weekdayName}`;
 
   // Week planner rows: today first, then the next six days.
   const todayDay = dayjs(`${today}T00:00:00`);
@@ -180,7 +157,7 @@ export default async function GymContent({
     trends: trendsAll,
     capacity,
     upcoming,
-    selectedDate: dateMeta.selectedDate,
+    selectedDate: selectedDateStr,
     todayDate: today,
   });
 
@@ -190,7 +167,6 @@ export default async function GymContent({
         verdict={verdict}
         percentage={isToday ? currentPercentage : null}
         liveCount={isToday ? currentCount : null}
-        stale={stale}
       >
         <FavoriteButton
           gymName={gymName}
@@ -198,13 +174,6 @@ export default async function GymContent({
           isAuthenticated={!!user}
         />
       </BestTimeVerdict>
-
-      <GymDaySwitcher
-        gymName={gymName}
-        selectedDate={dateMeta.selectedDate}
-        todayDate={dateMeta.todayDate}
-        timezone={dateMeta.timezone}
-      />
 
       <DeferredGymChart
         data={localisedData}
@@ -215,18 +184,13 @@ export default async function GymContent({
             ? "No typical pattern recorded for this weekday yet."
             : `No member count samples were recorded for ${selectedDayLabel}.`
         }
-        currentCount={isToday ? currentCount : peakSample?.count ?? null}
-        countLabel={
-          isToday ? (stale ? "Latest Count" : "Live Count") : "Peak"
-        }
         insight={
-          isToday && trendInsight
-            ? `${trendInsight.charAt(0).toUpperCase()}${trendInsight.slice(1)} ${stale ? "at the last reading" : "right now"}`
+          isToday && !stale && trendInsight
+            ? `${trendInsight.charAt(0).toUpperCase()}${trendInsight.slice(1)} right now`
             : null
         }
-        live={isToday}
+        live={isToday && !stale}
         quietWindow={verdict.quietWindow}
-        quietSummary={quietSummaryParts.length > 0 ? quietSummaryParts.join(" ") : null}
       />
 
       <WeekPlanner gymName={gymName} outlook={weekOutlook} />
@@ -235,6 +199,7 @@ export default async function GymContent({
 
       {gymMeta && (
         <GymInfoCard
+          gymName={gymName}
           details={{
             address: gymMeta.address,
             postcode: gymMeta.postcode,

@@ -25,7 +25,7 @@ export default function GymDaySwitcher({
   // Future days show the typical weekday curve, up to a week ahead.
   const maxPlannableDate = dayjs(`${todayDate}T00:00:00`).add(7, "day").format("YYYY-MM-DD");
   const nextDisabled = selectedDate >= maxPlannableDate;
-  const isFuture = selectedDate > todayDate;
+  const city = timezone.split("/").pop()?.replaceAll("_", " ");
 
   const buildHref = (date: string) =>
     `/gyms/${encodeURIComponent(gymName)}?date=${date}`;
@@ -36,7 +36,7 @@ export default function GymDaySwitcher({
   );
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-card px-2 py-2">
+    <div className="flex items-center justify-between gap-2 md:gap-4">
       <Link
         href={buildHref(previousDate)}
         scroll={false}
@@ -47,15 +47,11 @@ export default function GymDaySwitcher({
       </Link>
 
       <div className="min-w-0 text-center">
-        <p className="truncate text-sm font-semibold text-foreground">
+        <p className="text-sm font-semibold text-foreground">
           {isToday ? "Today" : selectedDay.format("ddd, D MMM YYYY")}
         </p>
-        <p className="truncate text-[11px] text-muted-foreground">
-          {isFuture
-            ? `Typical ${selectedDay.format("dddd").toLowerCase()} · times in ${timezone}`
-            : isToday
-              ? `${selectedDay.format("D MMM YYYY")} · times in ${timezone}`
-              : `Times in ${timezone}`}
+        <p className="text-xs text-muted-foreground">
+          {isToday ? selectedDay.format("D MMM YYYY, ") : ""}{city} time
         </p>
       </div>
 

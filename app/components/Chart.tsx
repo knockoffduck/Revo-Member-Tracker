@@ -177,14 +177,10 @@ type ChartProps = {
   trendData?: TrendSlot[];
   description?: string;
   emptyMessage?: string;
-  currentCount?: number | null;
-  countLabel?: string;
   insight?: string | null;
   live?: boolean;
   /** Typical quietest hour ("HH:MM" start/end), shaded on the chart. */
   quietWindow?: { start: string; end: string } | null;
-  /** Plain-words quiet/peak summary shown under the chart for everyone. */
-  quietSummary?: string | null;
 };
 
 export default function Chart({
@@ -192,12 +188,9 @@ export default function Chart({
   trendData = [],
   description = "Today's activity vs Average",
   emptyMessage = "No activity data available for this day.",
-  currentCount,
-  countLabel = "Live Count",
   insight,
   live = true,
   quietWindow = null,
-  quietSummary = null,
 }: ChartProps) {
   const chartData = React.useMemo(() => buildTimeline(data, trendData), [data, trendData]);
 
@@ -251,11 +244,6 @@ export default function Chart({
       .slice(firstIndex, lastRecordedIndex + 1)
       .some((point) => point.count == null);
   }, [chartData, lastRecordedIndex]);
-  const formattedCurrentCount =
-    typeof currentCount === "number"
-      ? new Intl.NumberFormat("en-AU").format(currentCount)
-      : null;
-
   // Screen-reader summary of the same series the chart draws.
   const chartSummary = React.useMemo(() => {
     const recorded = chartData.filter((point) => typeof point.count === "number");
@@ -276,9 +264,9 @@ export default function Chart({
   return (
     <Card className="w-full overflow-hidden">
       <CardHeader className="gap-4 border-b px-4 py-4 sm:px-6 sm:py-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-start justify-between gap-2">
           <div className="grid flex-1 gap-1 text-left">
-            <CardTitle className="text-xl">Member Count</CardTitle>
+            <CardTitle className="text-xl">Member activity</CardTitle>
             <CardDescription className="max-w-[28rem] text-sm leading-relaxed">
               {description}
             </CardDescription>
@@ -286,19 +274,7 @@ export default function Chart({
               <p className="pt-1 text-sm font-medium text-foreground/90">{insight}</p>
             ) : null}
           </div>
-          <div className="flex shrink-0 items-center gap-2 self-start sm:flex-col sm:items-end sm:gap-1">
-            {formattedCurrentCount ? (
-              <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2 text-left sm:min-w-[8.5rem] sm:px-4 sm:py-3 sm:text-right">
-                <p className="text-[0.7rem] font-medium uppercase tracking-[0.22em] text-muted-foreground/80">
-                  {countLabel}
-                </p>
-                <p className="mt-1 text-2xl font-semibold leading-none tracking-tight sm:text-4xl">
-                  {formattedCurrentCount}
-                </p>
-              </div>
-            ) : null}
-            <RefreshButton />
-          </div>
+          <RefreshButton className="h-11" />
         </div>
       </CardHeader>
       <CardContent className="px-3 pb-4 pt-4 sm:px-6 sm:pb-6 sm:pt-6">
@@ -452,7 +428,7 @@ export default function Chart({
               </ComposedChart>
             </ChartContainer>
 
-            <div className="mt-3 flex items-center justify-center gap-5 text-[11px] text-muted-foreground">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
@@ -482,9 +458,6 @@ export default function Chart({
               ) : null}
             </div>
 
-            {quietSummary ? (
-              <p className="mt-2 text-center text-sm text-muted-foreground">{quietSummary}</p>
-            ) : null}
             {hasGaps ? (
               <p className="mt-1 text-center text-xs text-muted-foreground">
                 Gaps in today&apos;s line mean no reading was recorded then.

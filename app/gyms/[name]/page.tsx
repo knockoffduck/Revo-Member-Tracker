@@ -1,9 +1,12 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { Card, CardHeader } from "@/components/ui/card";
+import GymDaySwitcher from "@/app/components/GymDaySwitcher";
+import GymFloorPlan from "@/app/components/GymFloorPlan";
+import floorPlans from "@/lib/floor-plans.json";
+import { revoSlug } from "@/lib/revo-location";
 import GymContent from "@/app/components/GymContent";
 import GymContentSkeleton from "@/app/components/GymContentSkeleton";
-import { getDataFreshness, getGymMeta } from "@/lib/fetchData";
+import { getDataFreshness, getGymMeta, resolveGymDate } from "@/lib/fetchData";
 import StaleDataBanner from "@/app/components/StaleDataBanner";
 import JsonLd from "@/app/components/JsonLd";
 
@@ -44,6 +47,10 @@ export default async function page({ params, searchParams }: PageProps) {
     getGymMeta(gymName),
   ]);
 
+  const timezone = gymMeta?.timezone || "Australia/Perth";
+  const date = resolveGymDate(timezone, selectedDate);
+  const plans: Record<string, string> = floorPlans;
+  const floorPlan = gymMeta && plans[revoSlug(gymMeta.name)];
   const gymUrl = `https://revotracker.dvcklab.com/gyms/${encodeURIComponent(gymName)}`;
 
   // PocketBase stores the whole address in one field ("37 Ellen Stirling Blvd,
@@ -52,7 +59,7 @@ export default async function page({ params, searchParams }: PageProps) {
   const localityMatch = localityPart?.match(/^(.*?)\s+([A-Za-z]{2,3})\s+(\d{4})$/);
 
   return (
-    <Card className="flex w-full flex-col border-0 px-5 pb-8 pt-2 sm:px-8 sm:pb-10 sm:pt-4">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-10 sm:px-8">
       {gymMeta ? (
         <JsonLd
           data={{
@@ -93,15 +100,24 @@ export default async function page({ params, searchParams }: PageProps) {
         />
       ) : null}
 
-      <CardHeader className="mb-1 flex flex-col items-center gap-2 px-0 pb-0 pt-2 text-center font-bold text-2xl sm:pt-4">
-        <h1>{gymName}</h1>
-      </CardHeader>
+      <header className="flex flex-col justify-between gap-4 py-5 sm:py-7 md:flex-row md:items-center">
+        <div className="flex flex-wrap items-center justify-between gap-4 md:justify-start">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{gymName}</h1>
+          {floorPlan && <GymFloorPlan key={floorPlan} gymName={gymName} src={floorPlan} />}
+        </div>
+        <GymDaySwitcher
+          gymName={gymName}
+          selectedDate={date.selectedDay.format("YYYY-MM-DD")}
+          todayDate={date.today}
+          timezone={timezone}
+        />
+      </header>
 
       <StaleDataBanner freshness={freshness} className="mx-auto mb-4 w-full max-w-2xl" />
 
       <Suspense fallback={<GymContentSkeleton />}>
-        <GymContent gymName={gymName} selectedDate={selectedDate} stale={freshness.stale} />
+        <GymContent gymName={gymName} date={date} stale={freshness.stale} />
       </Suspense>
-    </Card>
+    </div>
   );
 }

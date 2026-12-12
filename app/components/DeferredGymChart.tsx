@@ -29,12 +29,9 @@ type DeferredGymChartProps = {
   trendData?: TrendSlot[];
   description?: string;
   emptyMessage?: string;
-  currentCount?: number | null;
-  countLabel?: string;
   insight?: string | null;
   live?: boolean;
   quietWindow?: { start: string; end: string } | null;
-  quietSummary?: string | null;
 };
 
 export default function DeferredGymChart(props: DeferredGymChartProps) {

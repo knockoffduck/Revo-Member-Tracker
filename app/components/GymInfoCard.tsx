@@ -1,13 +1,15 @@
+import OfficialGymLink from "./OfficialGymLink";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { MapPin, Ruler, ExternalLink } from "lucide-react";
 import type { GymDetails } from "@/lib/fetchData";
 
 interface GymInfoCardProps {
+    gymName: string;
     details: GymDetails;
 }
 
-export default function GymInfoCard({ details }: GymInfoCardProps) {
+export default function GymInfoCard({ gymName, details }: GymInfoCardProps) {
     const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(details.address)}`;
 
     return (
@@ -24,12 +26,15 @@ export default function GymInfoCard({ details }: GymInfoCardProps) {
                     </div>
                 </div>
 
-                <Button asChild variant="outline" className="w-full sm:min-w-[10rem] sm:w-auto">
-                    <a href={mapsUrl} target="_blank" rel="noopener noreferrer">
-                        Get Directions
-                        <ExternalLink className="ml-2 h-4 w-4" />
-                    </a>
-                </Button>
+                <div className="flex shrink-0 flex-col items-center gap-2 lg:flex-row lg:gap-5">
+                    <OfficialGymLink gymName={gymName} />
+                    <Button asChild variant="outline" className="w-full sm:min-w-[10rem] sm:w-auto">
+                        <a href={mapsUrl} target="_blank" rel="noopener noreferrer">
+                            Get Directions
+                            <ExternalLink className="ml-2 h-4 w-4" />
+                        </a>
+                    </Button>
+                </div>
             </CardContent>
         </Card>
     );
