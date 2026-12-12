@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import {
@@ -13,7 +12,7 @@ export type WeekDayOutlook = {
   /** Top to bottom order: today first, then the next six days. */
   dayLabel: string;
   dateLabel: string;
-  /** "YYYY-MM-DD" this row links to. */
+  /** YYYY-MM-DD in the gym timezone. */
   date: string;
   isToday: boolean;
   isSelected: boolean;
@@ -56,14 +55,13 @@ export function buildWeekOutlook(args: {
 
 /**
  * Seven-day planner: a heat strip per day (5am to 11pm in six blocks)
- * plus the quietest and peak windows in words. Each row links to that
- * day's page. Falls back to a plain "not enough history" note.
+ * plus the quietest and peak windows in words. Each row selects a day. Falls back to a plain "not enough history" note.
  */
 export default function WeekPlanner({
-  gymName,
+  selectDate,
   outlook,
 }: {
-  gymName: string;
+  selectDate: (date: string) => void;
   outlook: WeekDayOutlook[];
 }) {
   const hasAnyHistory = outlook.some((day) => day.quietestLabel != null);
@@ -94,12 +92,12 @@ export default function WeekPlanner({
             <ul className="mt-2 space-y-1.5">
               {outlook.map((day) => (
                 <li key={day.date}>
-                  <Link
-                    href={`/gyms/${encodeURIComponent(gymName)}?date=${day.date}`}
-                    scroll={false}
+                  <button
+                    type="button"
+                    onClick={() => selectDate(day.date)}
                     aria-current={day.isSelected ? "date" : undefined}
                     className={cn(
-                      "grid grid-cols-1 gap-1.5 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[3.25rem_repeat(6,1fr)_10rem] sm:items-center",
+                      "grid w-full text-left grid-cols-1 gap-1.5 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[3.25rem_repeat(6,1fr)_10rem] sm:items-center",
                       day.isSelected
                         ? "border-primary/40 bg-primary/5"
                         : "border-transparent",
@@ -135,7 +133,7 @@ export default function WeekPlanner({
                         "No typical pattern yet"
                       )}
                     </span>
-                  </Link>
+                  </button>
                 </li>
               ))}
             </ul>

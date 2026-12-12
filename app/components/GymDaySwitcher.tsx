@@ -1,4 +1,6 @@
-import Link from "next/link";
+"use client";
+
+import { useGymDay } from "./GymDay";
 import dayjs from "dayjs";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -6,18 +8,15 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type GymDaySwitcherProps = {
-  gymName: string;
-  selectedDate: string;
   todayDate: string;
   timezone: string;
 };
 
 export default function GymDaySwitcher({
-  gymName,
-  selectedDate,
   todayDate,
   timezone,
 }: GymDaySwitcherProps) {
+  const { selectedDate, selectDate } = useGymDay();
   const selectedDay = dayjs(`${selectedDate}T00:00:00`);
   const previousDate = selectedDay.subtract(1, "day").format("YYYY-MM-DD");
   const nextDate = selectedDay.add(1, "day").format("YYYY-MM-DD");
@@ -27,9 +26,6 @@ export default function GymDaySwitcher({
   const nextDisabled = selectedDate >= maxPlannableDate;
   const city = timezone.split("/").pop()?.replaceAll("_", " ");
 
-  const buildHref = (date: string) =>
-    `/gyms/${encodeURIComponent(gymName)}?date=${date}`;
-
   const arrowClass = cn(
     buttonVariants({ variant: "outline", size: "sm" }),
     "h-11 w-11 shrink-0 rounded-lg border-border/70 bg-background p-0",
@@ -37,14 +33,14 @@ export default function GymDaySwitcher({
 
   return (
     <div className="flex items-center justify-between gap-2 md:gap-4">
-      <Link
-        href={buildHref(previousDate)}
-        scroll={false}
+      <button
+        type="button"
+        onClick={() => selectDate(previousDate)}
         className={arrowClass}
         aria-label={`View ${selectedDay.subtract(1, "day").format("D MMMM YYYY")}`}
       >
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-      </Link>
+      </button>
 
       <div className="min-w-0 text-center">
         <p className="text-sm font-semibold text-foreground">
@@ -57,27 +53,27 @@ export default function GymDaySwitcher({
 
       <div className="flex shrink-0 items-center gap-1.5">
         {!isToday ? (
-          <Link
-            href={`/gyms/${encodeURIComponent(gymName)}`}
-            scroll={false}
+          <button
+            type="button"
+            onClick={() => selectDate(todayDate)}
             className={cn(
               buttonVariants({ variant: "secondary", size: "sm" }),
               "h-11 rounded-lg px-3 text-sm font-medium",
             )}
           >
             Today
-          </Link>
+          </button>
         ) : null}
-        <Link
-          href={buildHref(nextDate)}
-          scroll={false}
+        <button
+          type="button"
+          onClick={() => selectDate(nextDate)}
           className={cn(arrowClass, nextDisabled && "pointer-events-none opacity-40")}
-          aria-disabled={nextDisabled}
+          disabled={nextDisabled}
           tabIndex={nextDisabled ? -1 : undefined}
           aria-label={`View ${selectedDay.add(1, "day").format("D MMMM YYYY")}`}
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
+        </button>
       </div>
     </div>
   );

@@ -26,17 +26,7 @@ export const metadata: Metadata = {
     },
 };
 
-export default async function Home(props: {
-    searchParams?: Promise<{ query?: string; sort?: string; order?: string; showAll?: string }>;
-}) {
-    const searchParams = await props.searchParams;
-
-    const query = searchParams?.query || "";
-    const sortKey = searchParams?.sort || "percentage";
-    // Quietest gym first when no explicit order is requested.
-    const sortDirection = (searchParams?.order as "asc" | "desc") || "asc";
-    const showAll = searchParams?.showAll === "true";
-
+export default async function Home() {
     let response: GymResponse | undefined = undefined;
     let fetchError: string | null = null;
 
@@ -48,14 +38,7 @@ export default async function Home(props: {
     const hasPreferences = userFavorites.length > 0;
 
     try {
-        response = await getGyms(
-            undefined,
-            {
-                key: sortKey,
-                direction: sortDirection,
-            },
-            showAll,
-        );
+        response = await getGyms(undefined, { key: "percentage", direction: "asc" }, true);
     } catch (error) {
         console.error("Failed to fetch gyms:", error);
         fetchError = "Could not load gym data. Please try again later.";
@@ -89,7 +72,6 @@ export default async function Home(props: {
                         hasGymPreferences={hasPreferences}
                         userFavorites={userFavorites}
                         isAuthenticated={!!userId}
-                        query={query}
                         gymResponse={response}
                         freshness={freshness}
                     />

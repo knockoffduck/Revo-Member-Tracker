@@ -116,15 +116,6 @@ export default function RootLayout({
                   "Live member counts for every Revo Fitness gym, with peak times and weekly averages.",
                 inLanguage: "en-AU",
                 publisher: { "@id": "https://dvcklab.com/#organization" },
-                potentialAction: {
-                  "@type": "SearchAction",
-                  target: {
-                    "@type": "EntryPoint",
-                    urlTemplate:
-                      "https://revotracker.dvcklab.com/gyms?query={search_term_string}",
-                  },
-                  "query-input": "required name=search_term_string",
-                },
               },
               {
                 "@type": "Organization",

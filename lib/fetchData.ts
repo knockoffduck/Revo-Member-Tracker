@@ -1,3 +1,4 @@
+import { sortGyms } from "./sortGyms";
 import { Gym, GymResponse } from "@/app/gyms/_types";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
@@ -352,51 +353,18 @@ export const getGyms = async (
             : [...snapshot.data];
 
         // Apply user preferences filter
-        const user = await getCurrentUser();
-        const userId = user?.id;
-        if (userId && !showAll) {
+        if (!showAll) {
+            const user = await getCurrentUser();
             const preferences = user?.gymPreferences ?? [];
             if (preferences.length > 0) {
                 latestData = latestData.filter((g) => preferences.includes(g.gymName));
             }
         }
 
-        // Apply area/rack filters
-        if (sort.key === "areaSize") {
-            latestData = latestData.filter((g) => g.areaSize >= 1);
-        }
-        if (sort.key === "rackAmount") {
-            latestData = latestData.filter((g) => g.squatRacks >= 1);
-        }
-
-        // Apply sorting
-        const direction = sort.direction === "asc" ? 1 : -1;
-        if (sort.key === "gymName") {
-            latestData.sort((a, b) => direction * a.gymName.localeCompare(b.gymName));
-        } else if (sort.key === "areaSize") {
-            latestData.sort((a, b) => direction * (a.areaSize - b.areaSize));
-        } else if (sort.key === "count") {
-            latestData.sort((a, b) => direction * (a.count - b.count));
-        } else if (sort.key === "rackAmount") {
-            latestData.sort((a, b) => direction * (a.squatRacks - b.squatRacks));
-        } else {
-            // Unknown percentage sorts last in both directions, never as 0%.
-            const pct = (gym: Gym) => gym.percentage ?? (direction === 1 ? 101 : -1);
-            latestData.sort((a, b) => direction * (pct(a) - pct(b)));
-        }
-
-        if (sort.key === "perRack") {
-            latestData.sort((a, b) => {
-                const ratioA = a.squatRacks > 0 ? a.count / a.squatRacks : Infinity;
-                const ratioB = b.squatRacks > 0 ? b.count / b.squatRacks : Infinity;
-                return sort.direction === "asc" ? ratioA - ratioB : ratioB - ratioA;
-            });
-        }
-
         const result: GymResponse = {
             fetchedAt: Date.now(),
             timestamp: snapshot.timestamp,
-            data: latestData,
+            data: sortGyms(latestData, sort),
         };
         return result;
     } catch (error) {

@@ -4,10 +4,11 @@ import { Gym, GymResponse, SortKey, SORT_OPTIONS, getSortLabel } from "./_types"
 import { LocationCard } from "@/app/components/LocationCard";
 import StaleDataBanner, { formatFreshnessAge } from "@/app/components/StaleDataBanner";
 import type { DataFreshness } from "@/lib/fetchData";
-import { toast } from "@/hooks/use-toast";
+import { sortGyms } from "@/lib/sortGyms";
+import { z } from "zod";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { Search, ChevronDown, ArrowUp, ArrowDown, SlidersHorizontal } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useFavorites } from "./useFavorites";
 import RefreshButton from "@/app/components/RefreshButton";
 import { getPostcodeCoordinates } from "@/lib/postcodeData";
@@ -108,15 +109,31 @@ function SortDropdown({
   );
 }
 
+const storageKey = "revo.gymList.v1";
+const settingsSchema = z.object({
+  query: z.string(),
+  selectedState: z.string(),
+  quietOnly: z.boolean(),
+  favoritesOnly: z.boolean().optional(),
+  sortKey: z.custom<SortKey>((key) => SORT_OPTIONS.some((option) => option.key === key)),
+  sortDirection: z.enum(["asc", "desc"]),
+});
+type Settings = z.infer<typeof settingsSchema>;
+const defaults: Settings = {
+  query: "",
+  selectedState: "All States",
+  quietOnly: false,
+  sortKey: "percentage",
+  sortDirection: "asc",
+};
+
 export default function GymList({
-  query,
   gymResponse,
   hasGymPreferences,
   userFavorites = [],
   isAuthenticated,
   freshness,
 }: {
-  query: string;
   gymResponse: GymResponse;
   hasGymPreferences: boolean;
   userFavorites?: string[];
@@ -124,13 +141,38 @@ export default function GymList({
   freshness?: DataFreshness;
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const [settings, setSettings] = useState(defaults);
+  const { query: localSearchQuery, selectedState, quietOnly, sortKey, sortDirection } = settings;
+  const isShowingFavorites = settings.favoritesOnly ?? hasGymPreferences;
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = settingsSchema.safeParse(JSON.parse(saved));
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- Restore browser preferences after hydration.
+        if (parsed.success) setSettings(parsed.data);
+      }
+    } catch {
+      // Invalid or unavailable storage leaves the defaults in place.
+    }
+  }, []);
+
+  function updateSettings(changes: Partial<Settings>) {
+    const next = { ...settings, ...changes };
+    setSettings(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      // Controls still work when storage is disabled.
+    }
+  }
+
+  const resetSettings = () => updateSettings({ ...defaults, favoritesOnly: false });
 
   const [lastTick, setLastTick] = useState(gymResponse.fetchedAt);
   const [columns, setColumns] = useState<number | "auto">("auto");
   const [maxColumns, setMaxColumns] = useState(4);
-  const [localSearchQuery, setLocalSearchQuery] = useState(query);
-  const [showFavoritesLocal, setShowFavoritesLocal] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -159,14 +201,6 @@ export default function GymList({
     return () => window.removeEventListener("resize", handleResize);
   }, [columns]);
 
-  const sortKey = (searchParams.get("sort") as SortKey) || "percentage";
-  // Quietest first by default: ascending occupancy answers the main job.
-  const sortDirection = (searchParams.get("order") as "asc" | "desc") || "asc";
-  const showAllParam = searchParams.get("showAll") === "true";
-  const selectedState = searchParams.get("state") || "All States";
-  const quietOnly = searchParams.get("quiet") === "1";
-
-  const isShowingFavorites = hasGymPreferences ? !showAllParam : showFavoritesLocal;
   const activeFilterCount =
     (selectedState !== "All States" ? 1 : 0) + (isShowingFavorites ? 1 : 0) + (quietOnly ? 1 : 0);
 
@@ -181,57 +215,10 @@ export default function GymList({
     return () => clearInterval(timer);
   }, [router]);
 
-  const handleToggleQuiet = () => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (quietOnly) params.delete("quiet");
-    else params.set("quiet", "1");
-    router.replace(`?${params.toString()}`, { scroll: false });
-  };
-
-  const handleToggleFavorites = () => {
-    const newIsShowingFavorites = !isShowingFavorites;
-
-    if (hasGymPreferences) {
-      const params = new URLSearchParams(searchParams.toString());
-      if (newIsShowingFavorites) {
-        params.delete("showAll");
-      } else {
-        params.set("showAll", "true");
-      }
-      router.replace(`?${params.toString()}`, { scroll: false });
-      toast({
-        title: newIsShowingFavorites ? "Showing your preferred gyms" : "Showing all gyms",
-        description: "Updating list...",
-      });
-    } else {
-      setShowFavoritesLocal(newIsShowingFavorites);
-      toast({
-        title: newIsShowingFavorites ? "Showing your favourites" : "Showing all gyms",
-        description: "Updating view...",
-      });
-    }
-  };
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (localSearchQuery) {
-        params.set("query", localSearchQuery);
-      } else {
-        params.delete("query");
-      }
-
-      const currentQuery = searchParams.get("query") || "";
-      if (currentQuery !== localSearchQuery) {
-        router.replace(`?${params.toString()}`, { scroll: false });
-      }
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [localSearchQuery, router, searchParams]);
+  const handleToggleQuiet = () => updateSettings({ quietOnly: !quietOnly });
+  const handleToggleFavorites = () => updateSettings({ favoritesOnly: !isShowingFavorites });
 
   const handleSort = (key: SortKey) => {
-    const params = new URLSearchParams(searchParams.toString());
     let newDirection: "asc" | "desc" = "asc";
 
     if (key !== sortKey) {
@@ -244,27 +231,12 @@ export default function GymList({
       newDirection = sortDirection === "asc" ? "desc" : "asc";
     }
 
-    params.set("sort", key);
-    params.set("order", newDirection);
+    updateSettings({ sortKey: key, sortDirection: newDirection });
     setIsDropdownOpen(false);
-    router.replace(`?${params.toString()}`, { scroll: false });
   };
 
-  const handleToggleDirection = () => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("order", sortDirection === "asc" ? "desc" : "asc");
-    router.replace(`?${params.toString()}`, { scroll: false });
-  };
-
-  const handleStateChange = (state: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (state === "All States") {
-      params.delete("state");
-    } else {
-      params.set("state", state);
-    }
-    router.replace(`?${params.toString()}`, { scroll: false });
-  };
+  const handleToggleDirection = () => handleSort(sortKey);
+  const handleStateChange = (selectedState: string) => updateSettings({ selectedState });
 
   const uniqueStates = useMemo(() => {
     const states = gymResponse.data
@@ -295,12 +267,12 @@ export default function GymList({
       gyms = gyms.filter((gym) => gym.state === selectedState);
     }
 
-    if (!hasGymPreferences && showFavoritesLocal) {
+    if (isShowingFavorites) {
       gyms = gyms.filter((gym) => favorites.includes(gym.gymName));
     }
 
-    return gyms;
-  }, [gymResponse.data, localSearchQuery, selectedState, hasGymPreferences, showFavoritesLocal, favorites, quietOnly]);
+    return sortGyms(gyms, { key: sortKey, direction: sortDirection });
+  }, [gymResponse.data, localSearchQuery, selectedState, isShowingFavorites, sortKey, sortDirection, favorites, quietOnly]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -457,7 +429,7 @@ export default function GymList({
                 aria-label="Search by suburb, postcode or gym"
                 className="h-11 w-full rounded-xl border border-muted-foreground bg-background pl-10 pr-4 text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring"
                 value={localSearchQuery}
-                onChange={(e) => setLocalSearchQuery(e.target.value)}
+                onChange={(e) => updateSettings({ query: e.target.value })}
               />
             </div>
 
@@ -496,6 +468,9 @@ export default function GymList({
             {stateSelect}
             {quietToggle}
             {layoutSelect}
+            <button type="button" onClick={resetSettings} className="h-11 text-sm font-medium underline underline-offset-4">
+              Reset filters
+            </button>
             <div className="sm:hidden">{favoritesToggle}</div>
           </div>
         </div>
@@ -526,13 +501,7 @@ export default function GymList({
             {(localSearchQuery || activeFilterCount > 0) && (
               <button
                 type="button"
-                onClick={() => {
-                  setLocalSearchQuery("");
-                  setShowFavoritesLocal(false);
-                  // showAll=true matters: a bare "?" re-applies the
-                  // signed-in favourites default and restores the filter.
-                  router.replace("?showAll=true", { scroll: false });
-                }}
+                onClick={resetSettings}
                 className="mt-4 h-11 rounded-lg border border-muted-foreground px-4 text-sm font-medium text-foreground hover:bg-muted/50"
               >
                 Clear filters

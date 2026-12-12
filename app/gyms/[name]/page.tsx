@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { GymDayProvider } from "@/app/components/GymDay";
 import GymDaySwitcher from "@/app/components/GymDaySwitcher";
 import GymFloorPlan from "@/app/components/GymFloorPlan";
 import floorPlans from "@/lib/floor-plans.json";
@@ -12,7 +13,6 @@ import JsonLd from "@/app/components/JsonLd";
 
 type PageProps = {
   params: Promise<{ name: string }>;
-  searchParams?: Promise<{ date?: string }>;
 };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -39,16 +39,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
-export default async function page({ params, searchParams }: PageProps) {
+export default async function page({ params }: PageProps) {
   const gymName = decodeURIComponent((await params).name);
-  const selectedDate = (await searchParams)?.date;
   const [freshness, gymMeta] = await Promise.all([
     getDataFreshness(),
     getGymMeta(gymName),
   ]);
 
   const timezone = gymMeta?.timezone || "Australia/Perth";
-  const date = resolveGymDate(timezone, selectedDate);
+  const date = resolveGymDate(timezone);
   const plans: Record<string, string> = floorPlans;
   const floorPlan = gymMeta && plans[revoSlug(gymMeta.name)];
   const gymUrl = `https://revotracker.dvcklab.com/gyms/${encodeURIComponent(gymName)}`;
@@ -100,24 +99,24 @@ export default async function page({ params, searchParams }: PageProps) {
         />
       ) : null}
 
-      <header className="flex flex-col justify-between gap-4 py-5 sm:py-7 md:flex-row md:items-center">
-        <div className="flex flex-wrap items-center justify-between gap-4 md:justify-start">
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{gymName}</h1>
-          {floorPlan && <GymFloorPlan key={floorPlan} gymName={gymName} src={floorPlan} />}
-        </div>
-        <GymDaySwitcher
-          gymName={gymName}
-          selectedDate={date.selectedDay.format("YYYY-MM-DD")}
-          todayDate={date.today}
-          timezone={timezone}
-        />
-      </header>
+      <GymDayProvider key={gymName + date.today} today={date.today}>
+        <header className="flex flex-col justify-between gap-4 py-5 sm:py-7 md:flex-row md:items-center">
+          <div className="flex flex-wrap items-center justify-between gap-4 md:justify-start">
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{gymName}</h1>
+            {floorPlan && <GymFloorPlan key={floorPlan} gymName={gymName} src={floorPlan} />}
+          </div>
+          <GymDaySwitcher
+            todayDate={date.today}
+            timezone={timezone}
+          />
+        </header>
 
-      <StaleDataBanner freshness={freshness} className="mx-auto mb-4 w-full max-w-2xl" />
+        <StaleDataBanner freshness={freshness} className="mx-auto mb-4 w-full max-w-2xl" />
 
-      <Suspense fallback={<GymContentSkeleton />}>
-        <GymContent gymName={gymName} date={date} stale={freshness.stale} />
-      </Suspense>
+        <Suspense fallback={<GymContentSkeleton />}>
+          <GymContent gymName={gymName} today={date.today} stale={freshness.stale} />
+        </Suspense>
+      </GymDayProvider>
     </div>
   );
 }
