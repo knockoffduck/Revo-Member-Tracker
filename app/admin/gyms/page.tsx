@@ -32,20 +32,18 @@ export default async function GymsAdminPage(props: {
 		lastUpdated: "last_updated",
 	};
 
-	let filter = "";
-	if (q) {
-		const escaped = q.replace(/'/g, "\\'");
-		filter = `(name~'${escaped}' || state~'${escaped}' || address~'${escaped}')`;
-	}
-
 	let total = 0;
 	let gyms: GymAdminRow[] = [];
 	let loadError: string | null = null;
 
 	try {
 		const pb = await createAdminPb();
+		// pb.filter() escapes quotes for PocketBase's filter syntax, which has no
+		// backslash escape — a "\" in the term would leave the string unterminated.
+		const term = q.replace(/\\/g, "");
+		const filter = term ? pb.filter("(name~{:q} || state~{:q} || address~{:q})", { q: term }) : undefined;
 		const result = await pb.collection("Revo_Gyms").getList(page, limit, {
-			filter: filter || undefined,
+			filter,
 			sort: `${order === "desc" ? "-" : "+"}${sortFieldMap[sort]}`,
 		});
 
