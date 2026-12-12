@@ -183,32 +183,36 @@ function DayView({
 
   return (
     <div className="flex flex-col w-full gap-4">
-      <BestTimeVerdict
-        verdict={verdict}
-        percentage={isToday ? currentPercentage : null}
-        liveCount={isToday ? currentCount : null}
-      >
-        {children}
-      </BestTimeVerdict>
+      <div className="grid gap-4 lg:grid-cols-[minmax(340px,1fr)_minmax(0,2fr)]">
+        <BestTimeVerdict
+          racks={liveSnapshot?.squatRacks ?? 0}
+          area={areaSize}
+          verdict={verdict}
+          percentage={isToday ? currentPercentage : null}
+          liveCount={isToday ? currentCount : null}
+        >
+          {children}
+        </BestTimeVerdict>
 
-      <DeferredGymChart
-        data={localisedData}
-        trendData={trendData}
-        description={chartDescription}
-        emptyMessage={
-          isFuture
-            ? "No typical pattern recorded for this weekday yet."
-            : `No member count samples were recorded for ${selectedDayLabel}.`
-        }
-        insight={
-          isToday && !stale && trendInsight
-            ? `${trendInsight.charAt(0).toUpperCase()}${trendInsight.slice(1)} right now`
-            : null
-        }
-        live={isToday && !stale}
-        quietWindow={verdict.quietWindow}
-      />
+        <DeferredGymChart
+          data={localisedData}
+          trendData={trendData}
+          description={chartDescription}
+          emptyMessage={
+            isFuture
+              ? "No typical pattern recorded for this weekday yet."
+              : `No member count samples were recorded for ${selectedDayLabel}.`
+          }
+          insight={
+            isToday && !stale && trendInsight
+              ? `${trendInsight.charAt(0).toUpperCase()}${trendInsight.slice(1)} right now`
+              : null
+          }
+          live={isToday && !stale}
+          quietWindow={verdict.quietWindow}
+        />
 
+      </div>
       <WeekPlanner selectDate={selectDate} outlook={weekOutlook} />
     </div>
   );

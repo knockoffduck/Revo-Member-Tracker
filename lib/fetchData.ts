@@ -116,6 +116,8 @@ const mapGym = (record: PbRecord, meta?: GymMeta | null): Gym => ({
             ? null
             : Number(record.percentage),
     gymId: String(record.gym_id ?? record.id),
+    latitude: meta?.latitude,
+    longitude: meta?.longitude,
     areaSize: meta?.areaSize ?? 0,
     state: meta?.state ?? "",
     timezone: meta?.timezone ?? "Australia/Perth",
@@ -882,3 +884,39 @@ export const clearDataCaches = (): void => {
     gymMetaCache.clear();
     gymTrendCache.clear();
 };
+
+// Only completed Perth hours are cached. The current reading comes from the snapshot.
+export const replayHistory = unstable_cache(async (ids: string[], end: string) => {
+    const pb = createPublicPb();
+    const until = dayjs.utc(end).tz("Australia/Perth");
+    const start = until.startOf("day");
+    const hours = until.hour();
+    const buckets = ids.map(() => Array.from({length: hours}, () => ({
+        count: 0, samples: 0, percentage: 0, percentages: 0,
+    })));
+    if (hours && ids.length) {
+        const rows = await pb.collection("Revo_Gym_Count").getFullList<{
+            gym_id: string; created: string; count: number; percentage: number | null
+        }>({
+            fields: "gym_id,created,count,percentage",
+            filter: buildInFilter(pb, "gym_id", ids) + pb.filter(" && created>={:start} && created<{:end}", {
+                start: start.utc().format("YYYY-MM-DD HH:mm:ss[Z]"), end,
+            }),
+            batch: 1000,
+        });
+        for (const row of rows) {
+            const bucket = buckets[ids.indexOf(row.gym_id)]?.[dayjs.utc(row.created).diff(start,"hour")];
+            if (!bucket || row.count == null) continue;
+            bucket.count += Number(row.count);
+            bucket.samples++;
+            if (row.percentage != null) {
+                bucket.percentage += Number(row.percentage);
+                bucket.percentages++;
+            }
+        }
+    }
+    return buckets.map(series => series.map(b => b.samples ? {
+        count: Math.round(b.count / b.samples),
+        percentage: b.percentages ? b.percentage / b.percentages : null,
+    } : null));
+}, ["perth-replay"], {revalidate: 300});

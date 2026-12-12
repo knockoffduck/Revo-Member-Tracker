@@ -1,8 +1,8 @@
-import { LocationCardSkeleton } from "@/app/components/LocationCardSkeleton";
+
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
- * Mirrors the real GymList shell (title, filter bar, 1/2/3-column grid)
+ * Mirrors the real GymList shell (title, filter bar, gym rows)
  * with theme tokens, so the settled layout does not reshuffle.
  */
 export default function Loading() {
@@ -28,10 +28,10 @@ export default function Loading() {
                         </div>
                     </div>
 
-                    {/* Grid of Card Skeletons */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {/* Gym rows */}
+                    <div className="grid gap-2">
                         {Array.from({ length: 6 }).map((_, i) => (
-                            <LocationCardSkeleton key={i} />
+                            <Skeleton key={i} className="h-24 rounded-xl" />
                         ))}
                     </div>
                 </div>

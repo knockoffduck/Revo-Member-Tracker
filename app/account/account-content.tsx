@@ -99,12 +99,12 @@ export function AccountContent({ user }: { user: UserData }) {
     }
 
     return (
-        <div className="flex w-full min-h-screen justify-center px-4 py-12 md:py-20">
+        <div className="flex w-full min-h-screen justify-center px-4 py-8 md:py-10">
             <div className="w-full max-w-4xl space-y-8">
 
                 <div className="flex items-center justify-between pb-6 border-b border-border/40">
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight">My Account</h1>
+                        <h1 className="text-4xl font-bold tracking-tight">My account</h1>
                         <p className="text-muted-foreground mt-1">Manage your account settings and preferences.</p>
                     </div>
                     <Button variant="outline" onClick={handleSignOut} className="gap-2">
@@ -118,7 +118,7 @@ export function AccountContent({ user }: { user: UserData }) {
                         <p className="text-sm text-muted-foreground">Update your account identifier (email or username).</p>
                     </div>
 
-                    <Card className="bg-card/50 backdrop-blur-sm border-border/50">
+                    <Card className="bg-card border-border">
                         <form action={handleUpdateEmail}>
                             <CardHeader>
                                 <CardTitle>Contact Info</CardTitle>
@@ -155,7 +155,7 @@ export function AccountContent({ user }: { user: UserData }) {
                         <p className="text-sm text-muted-foreground">Ensure your account is secure by using a strong password.</p>
                     </div>
 
-                    <Card className="bg-card/50 backdrop-blur-sm border-border/50">
+                    <Card className="bg-card border-border">
                         <form action={handleUpdatePassword}>
                             <CardHeader>
                                 <CardTitle>Change Password</CardTitle>

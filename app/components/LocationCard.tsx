@@ -9,6 +9,7 @@ import { estimatedCapacity } from "@/app/components/best-time";
 
 interface LocationCardProps {
   gym: Gym;
+  access?: {closed:boolean; label:string} | null;
   now: number;
   className?: string;
   isFavorite?: boolean;
@@ -40,6 +41,7 @@ function relativeTime(from: Date, now: number) {
 
 export const LocationCard: React.FC<LocationCardProps> = ({
   gym,
+  access,
   now,
   className,
   isFavorite = false,
@@ -65,13 +67,14 @@ export const LocationCard: React.FC<LocationCardProps> = ({
       <div className="flex h-full flex-col bg-card border border-border rounded-xl transition-colors hover:border-muted-foreground/40">
         <Link
           href={`/gyms/${name}`}
-          aria-label={`${name}${crowd ? `, ${crowd.label.toLowerCase()}, ${roundedPercentage}% full` : ", no recent reading"}`}
+          aria-label={`${name}${access ? ", "+access.label : ""}${access?.closed ? "" : crowd ? `, ${crowd.label.toLowerCase()}, ${roundedPercentage}% full` : ", no recent reading"}`}
           className="flex flex-1 flex-col rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           {/* --- HEADER --- */}
           <div className="p-5 pb-4 pr-14 flex justify-between items-start gap-3">
             <div className="min-w-0">
               <h2 className="break-words text-xl font-semibold tracking-tight">{name}</h2>
+              {access && <p className="text-sm font-medium text-muted-foreground">{access.label}</p>}
               <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
                 <span>
                   {gym.state} {gym.postcode || ""}
@@ -91,9 +94,9 @@ export const LocationCard: React.FC<LocationCardProps> = ({
                 {roundedPercentage != null ? `${roundedPercentage}%` : "—"}
               </span>
               <span
-                className={`rounded-md px-2 py-1 text-sm font-medium ${crowd?.colorClasses ?? "bg-muted text-muted-foreground"}`}
+                className={`rounded-md px-2 py-1 text-sm font-medium ${access?.closed ? "bg-muted text-muted-foreground" : crowd?.colorClasses ?? "bg-muted text-muted-foreground"}`}
               >
-                {crowd?.label ?? "No recent reading"}
+                {access?.closed ? "Closed" : crowd?.label ?? "No recent reading"}
               </span>
             </div>
 

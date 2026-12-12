@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "./components/theme-provider";
-import { Inter } from "next/font/google";
+import "./replay.css";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
 import Script from "next/script"; // 1. Import the Script component
@@ -37,12 +37,6 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -51,7 +45,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${inter.className}`}
+
       suppressHydrationWarning
     >
       <head>
@@ -129,7 +123,7 @@ export default function RootLayout({
         />
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="dark"
           enableSystem
           disableTransitionOnChange
         >

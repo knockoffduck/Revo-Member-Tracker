@@ -16,13 +16,13 @@ const navItems = [
 export function AdminSidebar() {
 	const pathname = usePathname();
 	return (
-		<aside className="w-full md:w-56 md:shrink-0 rounded-xl border bg-muted/20">
-			<div className="p-4 space-y-1">
-				<div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+		<aside className="w-full border-b">
+			<div className="pb-4 space-y-4">
+				<div className="px-2 py-1.5 text-3xl font-bold tracking-tight flex items-center gap-2">
 					<LayoutDashboard className="h-3.5 w-3.5" />
 					Admin
 				</div>
-				<nav className="flex md:flex-col flex-row gap-1 overflow-x-auto">
+				<nav className="flex flex-row gap-1 overflow-x-auto">
 					{navItems.map((item) => {
 						const Icon = item.icon;
 						const isActive = pathname === item.href;

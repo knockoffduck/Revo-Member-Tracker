@@ -12,26 +12,26 @@ export const getCrowdLevelMeta = (percentage: number) => {
     if (percentage < 30) {
         return {
             label: "Quiet",
-            textClasses: "text-green-700 dark:text-green-400",
-            colorClasses: "bg-green-500/15 text-green-800 dark:text-green-400",
-            barClasses: "bg-emerald-500",
+            textClasses: "text-green-700 dark:text-[hsl(var(--chart-2))]",
+            colorClasses: "bg-green-500/15 text-green-800 dark:text-[hsl(var(--chart-2))]",
+            barClasses: "bg-emerald-500 dark:bg-[hsl(var(--chart-2))]",
         };
     }
 
     if (percentage <= 70) {
         return {
             label: "Moderate",
-            textClasses: "text-yellow-700 dark:text-yellow-400",
-            colorClasses: "bg-yellow-500/15 text-yellow-800 dark:text-yellow-400",
+            textClasses: "text-yellow-700 dark:text-[hsl(var(--chart-3))]",
+            colorClasses: "bg-yellow-500/15 text-yellow-800 dark:text-[hsl(var(--chart-3))]",
             barClasses: "bg-amber-500",
         };
     }
 
     return {
         label: "Busy",
-        textClasses: "text-red-700 dark:text-red-400",
-        colorClasses: "bg-red-500/15 text-red-800 dark:text-red-400",
-        barClasses: "bg-red-500",
+        textClasses: "text-red-700 dark:text-[hsl(var(--chart-4))]",
+        colorClasses: "bg-red-500/15 text-red-800 dark:text-[hsl(var(--chart-4))]",
+        barClasses: "bg-red-500 dark:bg-[hsl(var(--chart-4))]",
     };
 };
 

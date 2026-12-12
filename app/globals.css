@@ -115,3 +115,33 @@ h1, h2, h3 {
     transition: none !important;
   }
 }
+
+:root {
+  --font-sans: DM, sans-serif;
+  --primary: var(--revo);
+  --primary-foreground: var(--on-revo);
+  --radius: .75rem;
+}
+.dark {
+  --background: 215 21% 7%;
+  --foreground: 180 10% 96%;
+  --card: 215 17% 11%;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: 216 13% 26%;
+  --muted: 215 16% 15%;
+  --muted-foreground: 215 12% 68%;
+  --accent: 215 15% 19%;
+  --border: 214 13% 19%;
+  --input: 214 11% 32%;
+  --ring: 357 100% 72%;
+  --chart-1: 357 100% 72%;
+  --chart-2: 159 68% 65%;
+  --chart-3: 38 92% 68%;
+  --chart-4: 19 100% 69%;
+}
+.dark .text-primary { color: hsl(var(--ring)); }
+body { font-variant-numeric: tabular-nums; }
+h1,h2,h3 { font-family: Space,sans-serif; letter-spacing: -.035em; }
+main :where(input,select,textarea):focus-visible { outline-color: hsl(var(--ring)); }

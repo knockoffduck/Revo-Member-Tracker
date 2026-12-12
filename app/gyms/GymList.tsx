@@ -1,6 +1,8 @@
 "use client";
 
 import { Gym, GymResponse, SortKey, SORT_OPTIONS, getSortLabel } from "./_types";
+import { gymAccess } from "@/lib/gym-hours";
+import GymRow from "../components/GymRow";
 import { LocationCard } from "@/app/components/LocationCard";
 import StaleDataBanner, { formatFreshnessAge } from "@/app/components/StaleDataBanner";
 import type { DataFreshness } from "@/lib/fetchData";
@@ -8,7 +10,7 @@ import { sortGyms } from "@/lib/sortGyms";
 import { z } from "zod";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { Search, ChevronDown, ArrowUp, ArrowDown, SlidersHorizontal } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useFavorites } from "./useFavorites";
 import RefreshButton from "@/app/components/RefreshButton";
 import { getPostcodeCoordinates } from "@/lib/postcodeData";
@@ -114,6 +116,7 @@ const settingsSchema = z.object({
   query: z.string(),
   selectedState: z.string(),
   quietOnly: z.boolean(),
+  showClosed: z.boolean().default(false),
   favoritesOnly: z.boolean().optional(),
   sortKey: z.custom<SortKey>((key) => SORT_OPTIONS.some((option) => option.key === key)),
   sortDirection: z.enum(["asc", "desc"]),
@@ -123,6 +126,7 @@ const defaults: Settings = {
   query: "",
   selectedState: "All States",
   quietOnly: false,
+  showClosed: false,
   sortKey: "percentage",
   sortDirection: "asc",
 };
@@ -142,8 +146,9 @@ export default function GymList({
 }) {
   const router = useRouter();
   const [settings, setSettings] = useState(defaults);
-  const { query: localSearchQuery, selectedState, quietOnly, sortKey, sortDirection } = settings;
-  const isShowingFavorites = settings.favoritesOnly ?? hasGymPreferences;
+  const { query: localSearchQuery, selectedState, quietOnly, showClosed, sortKey, sortDirection } = settings;
+  const view = useSearchParams().get("view");
+  const isShowingFavorites = view ? view === "saved" : settings.favoritesOnly ?? hasGymPreferences;
 
   useEffect(() => {
     try {
@@ -160,6 +165,9 @@ export default function GymList({
 
   function updateSettings(changes: Partial<Settings>) {
     const next = { ...settings, ...changes };
+    if (view && changes.favoritesOnly !== undefined) {
+      router.replace(changes.favoritesOnly ? "/gyms?view=saved" : "/gyms?view=all", {scroll:false});
+    }
     setSettings(next);
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
@@ -202,7 +210,7 @@ export default function GymList({
   }, [columns]);
 
   const activeFilterCount =
-    (selectedState !== "All States" ? 1 : 0) + (isShowingFavorites ? 1 : 0) + (quietOnly ? 1 : 0);
+    (selectedState !== "All States" ? 1 : 0) + (isShowingFavorites ? 1 : 0) + (quietOnly ? 1 : 0) + (showClosed ? 1 : 0);
 
   // Keep the numbers moving while the list is open. The server snapshot
   // cache expires every minute, so a plain refresh picks up new scrapes
@@ -215,7 +223,7 @@ export default function GymList({
     return () => clearInterval(timer);
   }, [router]);
 
-  const handleToggleQuiet = () => updateSettings({ quietOnly: !quietOnly });
+  const handleToggleQuiet = () => updateSettings({ quietOnly: !quietOnly, showClosed: false });
   const handleToggleFavorites = () => updateSettings({ favoritesOnly: !isShowingFavorites });
 
   const handleSort = (key: SortKey) => {
@@ -245,6 +253,11 @@ export default function GymList({
     return Array.from(new Set(states)).sort();
   }, [gymResponse.data]);
 
+  const now = Math.max(gymResponse.fetchedAt, lastTick);
+  const access = useMemo(() => new Map(gymResponse.data.map(gym =>
+    [gym.id, gymAccess(gym, now)] as const
+  )), [gymResponse.data, now]);
+
   const processedGyms = useMemo(() => {
     let gyms = Array.isArray(gymResponse.data) ? [...gymResponse.data] : [];
 
@@ -257,6 +270,10 @@ export default function GymList({
           .toLowerCase()
           .includes(needle);
       });
+    }
+
+    if (!showClosed || quietOnly) {
+      gyms = gyms.filter(gym => !access.get(gym.id)?.closed);
     }
 
     if (quietOnly) {
@@ -272,7 +289,7 @@ export default function GymList({
     }
 
     return sortGyms(gyms, { key: sortKey, direction: sortDirection });
-  }, [gymResponse.data, localSearchQuery, selectedState, isShowingFavorites, sortKey, sortDirection, favorites, quietOnly]);
+  }, [gymResponse.data, localSearchQuery, selectedState, isShowingFavorites, sortKey, sortDirection, favorites, quietOnly, showClosed, access]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -291,9 +308,6 @@ export default function GymList({
   }, [isDropdownOpen]);
 
   const gridClassMap: Record<string | number, string> = {
-    // Auto tops out at three columns: a fourth squeezes "members now" onto a
-    // second line at 1280px.
-    auto: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
     1: "grid-cols-1",
     2: "sm:grid-cols-2",
     3: "sm:grid-cols-2 lg:grid-cols-3",
@@ -383,7 +397,7 @@ export default function GymList({
           onChange={(e) => setColumns(e.target.value === "auto" ? "auto" : Number(e.target.value))}
           aria-label="Column layout"
         >
-          <option value="auto">Automatic</option>
+          <option value="auto">List</option>
           {Array.from({ length: 4 }, (_, i) => i + 1)
             .filter((num) => num <= maxColumns)
             .map((num) => (
@@ -402,7 +416,7 @@ export default function GymList({
       <div className="mx-auto max-w-7xl">
         <header className="mb-5 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Gyms</h1>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-5xl">{isShowingFavorites ? "Favourites" : "All gyms"}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {processedGyms.length === totalGyms
                 ? `${totalGyms} Revo locations, ${
@@ -467,6 +481,11 @@ export default function GymList({
             />
             {stateSelect}
             {quietToggle}
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-muted-foreground">
+              <input type="checkbox" className="size-4 accent-primary" checked={showClosed}
+                onChange={event => updateSettings({showClosed:event.target.checked, quietOnly:false})} />
+              Show closed gyms
+            </label>
             {layoutSelect}
             <button type="button" onClick={resetSettings} className="h-11 text-sm font-medium underline underline-offset-4">
               Reset filters
@@ -476,12 +495,13 @@ export default function GymList({
         </div>
 
         {processedGyms.length > 0 ? (
-          <div className={`grid ${gridClassMap[columns]} gap-5`}>
-            {processedGyms.map((gym) => (
+          <div className={columns === "auto" ? "divide-y rounded-2xl border bg-card" : `grid ${gridClassMap[columns]} gap-5`}>
+            {processedGyms.map((gym) => columns === "auto" ? <GymRow key={gym.id} access={access.get(gym.id)} gym={gym} saved={isFavorite(gym.gymName)} toggle={toggleFavorite}/> : (
               <LocationCard
                 key={gym.id}
                 gym={gym}
-                now={Math.max(gymResponse.fetchedAt, lastTick)}
+                now={now}
+                access={access.get(gym.id)}
                 className="max-w-none"
                 isFavorite={isFavorite(gym.gymName)}
                 onToggleFavorite={toggleFavorite}

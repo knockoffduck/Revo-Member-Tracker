@@ -37,6 +37,11 @@ export default function HowToUsePage() {
                     </p>
                 </section>
 
+                <section className="space-y-4 rounded-2xl border bg-card p-6">
+                    <h2 className="text-2xl font-bold">Replay the day in Perth</h2>
+                    <p className="text-muted-foreground">Select a gym on the <Link href="/" className="text-foreground underline">overview map</Link> and choose an hour below it. Each circle shows the average number of members during that hour. The ranking compares average occupancy across the mapped gyms. A dash means there was no reading.</p>
+                    <p className="text-muted-foreground">Choose Now for the latest count. Times on the map use Perth time. For other locations, <Link href="/gyms?view=all" className="text-foreground underline">browse all gyms</Link>.</p>
+                </section>
                 {/* The Card Explanation */}
                 <section className="space-y-6">
                     <h2 className="text-2xl font-bold border-b pb-2">Understanding the Gym Card</h2>

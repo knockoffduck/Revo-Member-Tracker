@@ -7,6 +7,8 @@ export type Gym = {
 	/** Null when the latest reading has no percentage: unknown, not quiet. */
 	percentage: number | null;
 	gymId: string;
+    latitude?: number | null;
+    longitude?: number | null;
 	areaSize: number;
 	state: string;
 	timezone: string;
