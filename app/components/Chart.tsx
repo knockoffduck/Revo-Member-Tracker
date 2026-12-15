@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import RefreshButton from "@/app/components/RefreshButton";
 import {
   Area,
   CartesianGrid,
@@ -15,20 +14,13 @@ import {
 } from "recharts";
 
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   ChartConfig,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
 
-import { Gym } from "../gyms/_types";
+import type { ChartReading } from "@/lib/chart-readings";
 import { TrendSlot } from "@/lib/fetchData";
 
 const SLOT_MINUTES = 15;
@@ -103,7 +95,7 @@ function slotKey(hour: number, minute: number) {
  * readings land in the slot they were taken in; anything the scraper missed
  * stays null so the line only claims what was actually recorded.
  */
-function buildTimeline(currentData: Gym[], trendData: TrendSlot[] = []): Point[] {
+function buildTimeline(currentData: ChartReading[], trendData: TrendSlot[] = []): Point[] {
   const currentBySlot = new Map<string, number>();
   for (const record of currentData) {
     const date = new Date(record.created);
@@ -173,11 +165,10 @@ function useIsWide() {
 }
 
 type ChartProps = {
-  data: Gym[];
+  data: ChartReading[];
   trendData?: TrendSlot[];
   description?: string;
   emptyMessage?: string;
-  insight?: string | null;
   live?: boolean;
   /** Typical quietest hour ("HH:MM" start/end), shaded on the chart. */
   quietWindow?: { start: string; end: string } | null;
@@ -188,7 +179,6 @@ export default function Chart({
   trendData = [],
   description = "Today's activity vs Average",
   emptyMessage = "No activity data available for this day.",
-  insight,
   live = true,
   quietWindow = null,
 }: ChartProps) {
@@ -262,22 +252,7 @@ export default function Chart({
   }, [chartData, description, trendData.length]);
 
   return (
-    <Card className="w-full overflow-hidden">
-      <CardHeader className="gap-4 border-b px-4 py-4 sm:px-6 sm:py-5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="grid flex-1 gap-1 text-left">
-            <CardTitle className="text-xl">Member activity</CardTitle>
-            <CardDescription className="max-w-[28rem] text-sm leading-relaxed">
-              {description}
-            </CardDescription>
-            {insight ? (
-              <p className="pt-1 text-sm font-medium text-foreground/90">{insight}</p>
-            ) : null}
-          </div>
-          <RefreshButton className="h-11" />
-        </div>
-      </CardHeader>
-      <CardContent className="px-3 pb-4 pt-4 sm:px-6 sm:pb-6 sm:pt-6">
+    <>
         {hasAnyData ? (
           <>
             {/* The chart is an SVG with no text, so the same numbers are
@@ -473,7 +448,6 @@ export default function Chart({
             <p className="max-w-sm text-sm text-muted-foreground">{emptyMessage}</p>
           </div>
         )}
-      </CardContent>
-    </Card>
+    </>
   );
 }

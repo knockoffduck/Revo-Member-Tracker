@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { loadHistory } from "./gym-history";
+import type { ChartReading } from "@/lib/chart-readings";
 import { useGymDay } from "./GymDay";
 import GymContentSkeleton from "./GymContentSkeleton";
 import type { GymTrend, TrendSlot } from "@/lib/fetchData";
@@ -31,40 +33,24 @@ type Props = {
   trendsAll: GymTrend[];
   liveSnapshot: Gym | null;
   snapshotTime: number;
-  todayData: Gym[];
+  todayData: ChartReading[];
   children: ReactNode;
 };
 
 function useHistory(gymName: string, today: string, selectedDate: string) {
-  const [history, setHistory] = useState<{ date: string; data: Gym[] | null }>();
+  const [history, setHistory] = useState<{ date: string; data: ChartReading[] | null }>();
 
   useEffect(() => {
     if (selectedDate >= today) return;
-    const controller = new AbortController();
-    const params = new URLSearchParams({ gym: gymName, date: selectedDate });
-    fetch(`/api/db/gym-history?${params}`, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("History unavailable");
-        const data: Gym[] = await response.json();
-        if (!controller.signal.aborted) setHistory({ date: selectedDate, data });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setHistory({ date: selectedDate, data: null });
-      });
-    return () => controller.abort();
+    let active = true;
+    loadHistory(gymName, selectedDate).then(
+      data => { if (active) setHistory({ date: selectedDate, data }); },
+      () => { if (active) setHistory({ date: selectedDate, data: null }); },
+    );
+    return () => { active = false; };
   }, [gymName, selectedDate, today]);
 
   return history;
-}
-
-function chartData(data: Gym[]) {
-  return data.map((item: Gym) => {
-    // Convert the database UTC time to the Gym's wall time, then fake UTC
-    // so the Chart (which renders in UTC) displays correct wall clock time.
-    const gymWallTime = dayjs(item.created).tz(item.timezone);
-    const fakeUtcString = gymWallTime.format("YYYY-MM-DDTHH:mm:ss") + "Z";
-    return { ...item, created: fakeUtcString };
-  });
 }
 
 export function GymArchive({ gymName, today }: Pick<Props, "gymName" | "today">) {
@@ -88,7 +74,7 @@ export function GymArchive({ gymName, today }: Pick<Props, "gymName" | "today">)
         <p role="status">Loading readings…</p>
       ) : history.data ? (
         <DeferredGymChart
-          data={chartData(history.data)}
+          data={history.data}
           description={dayjs(selectedDate).format("D MMMM YYYY")}
           emptyMessage="No readings recorded for this date."
           live={false}
@@ -114,7 +100,7 @@ export default function GymDayContent(props: Props) {
 
 function DayView({
   today, timezone, stale, areaSize, trendsAll, liveSnapshot, snapshotTime, children, data,
-}: Props & { data: Gym[] }) {
+}: Props & { data: ChartReading[] }) {
   const { selectedDate: selectedDateStr, selectDate } = useGymDay();
   const selectedDay = dayjs(selectedDateStr);
   const isToday = selectedDateStr === today;
@@ -137,8 +123,8 @@ function DayView({
   const typicalPeak = findTypicalWindow(trendData, "busiest");
 
   // Past-day facts, only meaningful when the reader has left today.
-  const recordedSamples = data.filter((item) => typeof item.count === "number");
-  const peakSample = recordedSamples.reduce<Gym | null>(
+  const recordedSamples = isToday || isFuture ? [] : data;
+  const peakSample = recordedSamples.reduce<ChartReading | null>(
     (best, item) => (!best || item.count > best.count ? item : best),
     null,
   );
@@ -149,10 +135,10 @@ function DayView({
       )
     : null;
   const peakTimeLabel = peakSample
-    ? dayjs(peakSample.created).tz(timezone).format("h:mm a")
+    ? dayjs.utc(peakSample.created).format("h:mm a")
     : null;
   const slotKey = (value: string) => {
-    const wall = dayjs(value).tz(timezone);
+    const wall = dayjs.utc(value);
     const minute = Math.floor(wall.minute() / 15) * 15;
     return `${wall.format("HH")}:${String(minute).padStart(2, "0")}`;
   };
@@ -235,7 +221,7 @@ function DayView({
         </BestTimeVerdict>
 
         <DeferredGymChart
-          data={chartData(data)}
+          data={data}
           trendData={trendData}
           description={chartDescription}
           emptyMessage={

@@ -352,7 +352,7 @@
   justify-content: space-between;
   gap: 12px;
 }
-.replay .time-title h1 {
+.replay .time-title h2 {
   font-size: 26px;
 }
 .replay .stepper {
@@ -451,7 +451,7 @@
     order: 2;
     padding-block: 16px;
   }
-  .replay .time-title h1 {
+  .replay .time-title h2 {
     font-size: 18px;
   }
   .replay .stepper {
@@ -529,4 +529,31 @@
 }
 .replay .timeline {
   position: relative;
+}
+
+.replay .crowd-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 20px var(--gutter) 4px;
+}
+.replay .crowd-summary p {
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+.replay .crowd-summary h1 {
+  font-size: clamp(24px, 3.2cqw, 42px);
+}
+.replay .crowd-summary strong {
+  color: var(--quiet);
+}
+.replay .crowd-summary button {
+  min-height: 44px;
+  font-weight: 700;
+}
+.replay .crowd-summary button span {
+  color: var(--dim);
+  font-weight: 500;
 }

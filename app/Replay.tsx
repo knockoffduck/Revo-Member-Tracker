@@ -116,11 +116,34 @@ export default function Replay({
     })
     .sort((a, b) => a.value - b.value), [gyms, hour, now]);
   const leaders = ranked.slice(0, 4);
+  const quiet = ranked.filter(({ value }) => level(value) === "Quiet").length;
+  const best = leaders[0];
   const max = Math.max(1, ...picked.series.map((r) => r?.count ?? 0));
   const favorite = isFavorite(picked.name);
   return (
     <div className="tracker signal hybrid replay">
       <div className="replay-view">
+        <header className="crowd-summary">
+          <div>
+            <p>
+              {region?.state ?? "Australia"} · {hour === now ? "Latest readings" : label + " " + zone + " average"}
+            </p>
+            <h1>
+              {best ? (
+                <>
+                  <strong>{quiet}</strong> of {ranked.length}{" "}
+                  {ranked.length === 1 ? "gym is" : "gyms are"} quiet
+                </>
+              ) : "No occupancy readings"}
+            </h1>
+          </div>
+          {best && (
+            <button onClick={() => select(best.g.id)}>
+              <span>Quietest</span> {best.g.name} · {pct(best.value)}
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          )}
+        </header>
         <nav className="map-regions" aria-label="Jump to a state">
           <button
             aria-pressed={!region}
@@ -238,9 +261,9 @@ export default function Replay({
         </div>
         <section className="time-panel">
           <div className="time-title">
-            <h1>
+            <h2>
               {picked.name} {date} · {zone}
-            </h1>
+            </h2>
             <div className="stepper">
               <button
                 aria-label="Previous hour"

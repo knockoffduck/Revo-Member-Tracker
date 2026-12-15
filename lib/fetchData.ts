@@ -1,3 +1,5 @@
+import { readCache } from "./read-cache";
+import { chartReadings, type ChartReading } from "./chart-readings";
 import { movedTo } from "./revo-location";
 import { readingAge } from "./freshness";
 import { hoursFor } from "./replay-history";
@@ -135,23 +137,16 @@ const mapGym = (record: PbRecord, meta?: GymMeta | null): Gym => ({
  * minutes of memory removes those repeats without risking stale addresses.
  */
 const GYM_META_TTL_MS = 5 * 60 * 1000;
-const gymMetaCache = new Map<string, { data: GymMeta | null; expiresAt: number }>();
+let gymMetaCache = readCache<GymMeta | null>(512);
 
-const fetchGymMeta = async (gymName: string): Promise<GymMeta | null> => {
-    const cached = gymMetaCache.get(gymName);
-    if (cached && cached.expiresAt > Date.now()) {
-        return cached.data;
-    }
-
+const fetchGymMeta = (gymName: string) => gymMetaCache(gymName, GYM_META_TTL_MS, async () => {
     const pb = createPublicPb();
     const result = await pb.collection("Revo_Gyms").getList(1, 1, {
-        filter: pb.filter("name={:name}", { name: gymName }),
+        filter: pb.filter("name={:name}", { name: gymName }), skipTotal: true,
     });
 
-    const meta = result.items[0] ? mapGymMeta(result.items[0]) : null;
-    gymMetaCache.set(gymName, { data: meta, expiresAt: Date.now() + GYM_META_TTL_MS });
-    return meta;
-};
+    return result.items[0] ? mapGymMeta(result.items[0]) : null;
+});
 
 export const getGymMeta = async (gymName: string): Promise<GymMeta | null> => {
     try {
@@ -171,44 +166,15 @@ export const getGymMeta = async (gymName: string): Promise<GymMeta | null> => {
  */
 const SNAPSHOT_TTL_MS = 60 * 1000;
 
-type Snapshot = { timestamp: string; data: Gym[] };
+type Snapshot = { timestamp: string; data: Gym[]; expiresAt?: number };
 
 let snapshotCache: { value: Snapshot; expiresAt: number } | null = null;
 let snapshotPromise: Promise<Snapshot> | null = null;
 
-const fetchSnapshotFromPocketBase = async (): Promise<Snapshot> => {
-    const pb = createPublicPb();
-
-    // Find the timestamp of the most recent entry
-    const latestPage = await pb.collection("Revo_Gym_Count").getList(1, 1, {
-        sort: "-created", skipTotal: true, fields: "created",
-    });
-
-    const latestTimestamp = latestPage.items[0]?.created;
-    if (!latestTimestamp) {
-        throw new Error("No entries found in the database");
-    }
-
-    // The API commits one transaction with one exact timestamp per scrape.
-    const latestRecords = await pb.collection("Revo_Gym_Count").getFullList<PbRecord>({
-        filter: pb.filter("created={:timestamp}", { timestamp: latestTimestamp }),
-        batch: 200,
-    });
-    if (!latestRecords.length) throw new Error("Empty snapshot");
-
-    // Fetch active gym metadata for all referenced gyms
-    const gymIds = [...new Set(latestRecords.map((r) => String(r.gym_id)).filter(Boolean))];
+function mapSnapshot(latestTimestamp: string, latestRecords: PbRecord[], gyms: PbRecord[]): Snapshot {
     const gymMetaMap = new Map<string, GymMeta>();
-    if (gymIds.length > 0) {
-        const metaFilterParts = [buildInFilter(pb, "id", gymIds), "active=true"];
-        const metaRecords = await pb.collection("Revo_Gyms").getFullList({
-            filter: metaFilterParts.join(" && "),
-            batch: 200,
-        });
-        for (const record of metaRecords) {
-            if (movedTo(String(record.name ?? ""))) continue;
-            gymMetaMap.set(record.id, mapGymMeta(record));
-        }
+    for (const record of gyms) {
+        if (!movedTo(String(record.name ?? ""))) gymMetaMap.set(String(record.id), mapGymMeta(record));
     }
 
     const data: Gym[] = latestRecords
@@ -220,6 +186,45 @@ const fetchSnapshotFromPocketBase = async (): Promise<Snapshot> => {
     return { timestamp: latestTimestamp, data };
 };
 
+let bypassSnapshot = false;
+async function fetchSnapshot(): Promise<Snapshot> {
+    const source = process.env.POCKETBASE_URL ?? process.env.NEXT_PUBLIC_POCKETBASE_URL;
+    // A custom PocketBase must never silently read another installation's snapshot.
+    if (!bypassSnapshot && (process.env.TRACKER_API_URL || !source || source === "https://pb.dvcklab.work")) {
+        try {
+            const response = await fetch(`${trackerApi}/gyms/snapshot`, {
+                cache: "no-store", signal: AbortSignal.timeout(1500),
+            });
+            if (response.ok) {
+                const { timestamp, records, gyms, expiresAt } = await response.json();
+                if (typeof timestamp === "string" && Number.isFinite(Date.parse(timestamp)) &&
+                    Array.isArray(records) && records.every(r => r.created === timestamp) &&
+                    (!snapshotCache || timestamp >= snapshotCache.value.timestamp)) {
+                    const result = mapSnapshot(timestamp, records, gyms);
+                    if (Number.isFinite(expiresAt)) result.expiresAt = expiresAt;
+                    return result;
+                }
+            }
+        } catch { /* Older deployments and outages use the direct read below. */ }
+    }
+    bypassSnapshot = false;
+    const pb = createPublicPb();
+    const counts = pb.collection("Revo_Gym_Count");
+    const [records, gyms] = await Promise.all([
+        counts.getList(1, 1, { sort: "-created", skipTotal: true, fields: "created" })
+            .then(page => {
+                const timestamp = page.items[0]?.created;
+                if (!timestamp) throw new Error("No entries found in the database");
+                return counts.getFullList<PbRecord>({
+                    filter: pb.filter("created={:timestamp}", { timestamp }), batch: 200,
+                });
+            }),
+        pb.collection("Revo_Gyms").getFullList({ filter: "active=true", batch: 200 }),
+    ]);
+    if (!records.length) throw new Error("Empty snapshot");
+    return mapSnapshot(String(records[0].created), records, gyms);
+}
+
 const getLatestSnapshot = async (): Promise<Snapshot> => {
     const now = Date.now();
     if (snapshotCache && snapshotCache.expiresAt > now) {
@@ -228,9 +233,12 @@ const getLatestSnapshot = async (): Promise<Snapshot> => {
 
     // Share one in-flight fetch between concurrent requests.
     if (!snapshotPromise) {
-        snapshotPromise = fetchSnapshotFromPocketBase()
+        const pending: Promise<Snapshot> = fetchSnapshot()
             .then((value) => {
-                snapshotCache = { value, expiresAt: Date.now() + SNAPSHOT_TTL_MS };
+                if (snapshotPromise === pending) {
+                    const deadline = Date.now() + SNAPSHOT_TTL_MS;
+                    snapshotCache = { value, expiresAt: Math.min(value.expiresAt ?? deadline, deadline) };
+                }
                 return value;
             })
             .catch(error => {
@@ -240,8 +248,9 @@ const getLatestSnapshot = async (): Promise<Snapshot> => {
                 return snapshotCache.value;
             })
             .finally(() => {
-                snapshotPromise = null;
+                if (snapshotPromise === pending) snapshotPromise = null;
             });
+        snapshotPromise = pending;
     }
 
     return snapshotPromise;
@@ -348,55 +357,36 @@ export const getGyms = async (
     }
 };
 
-/**
- * Fetches historical occupancy data for a specific gym for the current day (in the gym's timezone).
- */
-export const getGymStats = async (
-    gymName: string,
-    date?: string,
-    gymMeta?: GymMeta | null,
-) => {
-    const t0 = performance.now();
-    try {
-        const resolvedGymMeta = gymMeta ?? (await fetchGymMeta(gymName));
-        const gymTimezone = resolvedGymMeta?.timezone || "Australia/Perth";
+async function dayRows(meta: GymMeta, date?: string, fields?: string) {
+    const { selectedDay } = resolveGymDate(meta.timezone || "Australia/Perth", date);
+    const pb = createPublicPb();
+    const start = selectedDay.startOf("day").utc().format("YYYY-MM-DD HH:mm:ss[Z]");
+    const end = selectedDay.endOf("day").utc().format("YYYY-MM-DD HH:mm:ss[Z]");
+    return pb.collection("Revo_Gym_Count").getFullList<PbRecord>({
+        filter: pb.filter("gym_id={:gymId} && created>={:start} && created<={:end}",
+            { gymId: meta.id, start, end }),
+        fields, sort: "created", batch: 500,
+    });
+}
 
-        const { selectedDay } = resolveGymDate(gymTimezone, date);
-        const startOfDayInGymTz = selectedDay.startOf("day");
-        const endOfDayInGymTz = selectedDay.endOf("day");
+export async function getGymStats(gymName: string, date?: string, gymMeta?: GymMeta | null) {
+    const meta = gymMeta ?? await fetchGymMeta(gymName);
+    if (!meta?.id) return [];
+    return (await dayRows(meta, date)).map(record => ({ ...mapGym(record, meta), gymName }));
+}
 
-        if (!resolvedGymMeta?.id) {
-            return [];
-        }
-
-        const pb = createPublicPb();
-        // PocketBase stores `created` as "YYYY-MM-DD HH:mm:ss.SSSZ" (space, not T).
-        // Format boundaries to match that representation for correct string comparison.
-        const startUtc = startOfDayInGymTz.utc().format("YYYY-MM-DD HH:mm:ss") + "Z";
-        const endUtc = endOfDayInGymTz.utc().format("YYYY-MM-DD HH:mm:ss") + "Z";
-        const records = await pb.collection("Revo_Gym_Count").getFullList<PbRecord>({
-            filter: pb.filter(
-                "gym_id={:gymId} && created>={:start} && created<={:end}",
-                { gymId: resolvedGymMeta.id, start: startUtc, end: endUtc },
-            ),
-            sort: "created",
-            batch: 500,
-        });
-
-        const data = records.map((record) => ({
-            ...mapGym(record, resolvedGymMeta),
-            gymName,
-        }));
-        const t1 = performance.now();
-
-        console.log(`Time taken to fetch gym stats for ${gymName}: ${t1 - t0}ms`);
-
-        return data;
-    } catch (error) {
-        console.error(`Error fetching gym stats for ${gymName}:`, error);
-        throw error;
-    }
-};
+let chartCache = readCache<ChartReading[]>(256);
+export async function getChartReadings(gymName: string, date: string, gymMeta: GymMeta | null) {
+    const meta = gymMeta ?? await fetchGymMeta(gymName);
+    if (!meta?.id) return [];
+    const zone = meta.timezone || "Australia/Perth";
+    const past = date < resolveGymDate(zone).today;
+    const key = JSON.stringify([meta.id, date, zone, past ? "archive" : snapshotCache?.value.timestamp]);
+    return chartCache(key, past ? 300000 : 30000, async () => {
+        const rows = await dayRows(meta, date, "created,count");
+        return chartReadings(rows.map(r => ({ created: String(r.created), count: Number(r.count ?? 0) })), zone);
+    });
+}
 
 export const getGymLiveSnapshot = async (
     gymName: string,
@@ -769,7 +759,9 @@ export const getNearbyGymsByPostcode = async (
 export const clearDataCaches = (): void => {
     snapshotCache = null;
     snapshotPromise = null;
-    gymMetaCache.clear();
+    bypassSnapshot = true;
+    gymMetaCache = readCache<GymMeta | null>(512);
+    chartCache = readCache<ChartReading[]>(256);
     gymTrendCache.clear();
 };
 
@@ -782,17 +774,30 @@ export async function replayRollup() {
     } catch { return null; }
 }
 
-export function replayHistory(ids: string[], end: string, zone: string, rollup: Parameters<typeof hoursFor>[0]) {
+export async function replayHistory(ids: string[], end: string, zone: string, rollup: Parameters<typeof hoursFor>[0]) {
     const local = dayjs.utc(end).tz(zone);
-    return hoursFor(rollup, ids, local.valueOf(), local.format("YYYY-MM-DD"), local.hour())
-        ?? rawReplayHistory(ids, end, zone);
+    const day = local.format("YYYY-MM-DD");
+    const full = hoursFor(rollup, ids, local.valueOf(), day, local.hour());
+    if (full) return full;
+    // If only the newest hour is missing, read just that hour. A DST change
+    // can split a repeated hour, so use the full wall-time fallback that day.
+    const previous = dayjs.utc(end).subtract(1, "hour").tz(zone);
+    if (local.hour() > 0 && previous.utcOffset() === local.startOf("day").utcOffset()
+        && previous.utcOffset() === local.utcOffset() && rollup && rollup.until < local.valueOf()) {
+        const prefix = hoursFor(rollup, ids, previous.valueOf(), day, local.hour() - 1);
+        if (prefix) {
+            const tail = await rawReplayHistory(ids, end, zone, true);
+            return prefix.map((series, i) => [...series, tail[i][local.hour() - 1]]);
+        }
+    }
+    return rawReplayHistory(ids, end, zone, false);
 }
 
 // Only completed local hours are cached. The current reading comes from the snapshot.
-const rawReplayHistory = unstable_cache(async (ids: string[], end: string, zone: string) => {
+const rawReplayHistory = unstable_cache(async (ids: string[], end: string, zone: string, lastHour: boolean) => {
     const pb = createPublicPb();
     const until = dayjs.utc(end).tz(zone);
-    const start = until.startOf("day");
+    const start = lastHour ? until.subtract(1, "hour") : until.startOf("day");
     const hours = until.hour();
     const buckets = ids.map(() => Array.from({length: hours}, () => ({
         count: 0, samples: 0, percentage: 0, percentages: 0,

@@ -1,9 +1,10 @@
+import { memo, useState } from "react";
 import Link from "next/link";
 import { Heart, ChevronRight } from "lucide-react";
 import type { Gym } from "../gyms/_types";
 import { getCrowdLevelMeta } from "./CrowdLevelBadge";
 
-export default function GymRow({
+function GymRow({
   gym,
   access,
   saved,
@@ -15,6 +16,7 @@ export default function GymRow({
   toggle: (name: string) => void;
 }) {
   const { gymName: name, percentage: p } = gym;
+  const [intent, setIntent] = useState(false);
   const crowd = p == null ? null : getCrowdLevelMeta(p);
   return (
     <div className="flex items-center gap-2 px-1 hover:bg-muted/40 sm:gap-5 sm:px-5">
@@ -27,6 +29,9 @@ export default function GymRow({
         <Heart size={19} fill={saved ? "currentColor" : "none"} />
       </button>
       <Link
+        prefetch={intent ? true : null}
+        onMouseEnter={() => setIntent(true)}
+        onFocus={() => setIntent(true)}
         href={"/gyms/" + encodeURIComponent(name)}
         className="flex min-w-0 flex-1 items-center gap-3 py-5 sm:gap-8"
       >
@@ -65,3 +70,5 @@ export default function GymRow({
     </div>
   );
 }
+
+export default memo(GymRow);

@@ -133,6 +133,7 @@ export default async function page({ params }: PageProps) {
             {floorPlan && <GymFloorPlan key={floorPlan} gymName={gymName} src={floorPlan} />}
           </div>
           <GymDaySwitcher
+            gymName={gymName}
             todayDate={date.today}
             timezone={timezone}
           />
@@ -140,8 +141,8 @@ export default async function page({ params }: PageProps) {
 
         <StaleDataBanner freshness={freshness} className="mx-auto mb-4 w-full max-w-2xl" />
 
-        <Suspense fallback={<GymContentSkeleton />}>
-          <GymContent gymName={gymName} today={date.today} stale={freshness.stale} />
+        <Suspense fallback={<GymContentSkeleton today />}>
+          <GymContent gymMeta={gymMeta} gymName={gymName} today={date.today} stale={freshness.stale} />
         </Suspense>
       </GymDayProvider>
     </div>

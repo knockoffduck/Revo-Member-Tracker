@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { setGymPreferences } from "@/app/account/gympreferences/actions";
 
@@ -29,7 +29,7 @@ export function useFavorites({ initialFavorites, isAuthenticated }: UseFavorites
 
     const isFavorite = (gymName: string) => favorites.includes(gymName);
 
-    const toggleFavorite = async (gymName: string) => {
+    const toggleFavorite = useCallback(async (gymName: string) => {
         let newFavorites: string[];
         const isAdding = !favorites.includes(gymName);
 
@@ -74,7 +74,7 @@ export function useFavorites({ initialFavorites, isAuthenticated }: UseFavorites
                 description: "Saved to your browser",
             });
         }
-    };
+    }, [favorites, isAuthenticated]);
 
     return { favorites, isFavorite, toggleFavorite };
 }

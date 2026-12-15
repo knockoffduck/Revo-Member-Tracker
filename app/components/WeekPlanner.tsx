@@ -68,12 +68,7 @@ export default function WeekPlanner({
 
   return (
     <Card className="w-full">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-lg">This week, hour by hour</CardTitle>
-        <CardDescription>
-          Typical pattern by weekday. Darker red means usually busier. Tap a day to see it.
-        </CardDescription>
-      </CardHeader>
+      <WeekPlannerHeader />
       <CardContent className="pt-0">
         {!hasAnyHistory ? (
           <p className="text-sm text-muted-foreground">
@@ -145,5 +140,16 @@ export default function WeekPlanner({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+export function WeekPlannerHeader() {
+  return (
+    <CardHeader className="pb-3">
+      <CardTitle className="text-lg">This week, hour by hour</CardTitle>
+      <CardDescription>
+        Typical pattern by weekday. Darker red means usually busier. Tap a day to see it.
+      </CardDescription>
+    </CardHeader>
   );
 }

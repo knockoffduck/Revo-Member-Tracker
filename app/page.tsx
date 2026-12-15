@@ -11,6 +11,7 @@ import StaleDataBanner from "./components/StaleDataBanner";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
+  const rollup = replayRollup();
   const [snapshot, user, freshness] = await Promise.all([
     getGyms(undefined, { key: "gymName", direction: "asc" }, true).catch(
       () => null,
@@ -25,13 +26,14 @@ export default async function Home() {
     groups.set(gym.timezone, group);
   }
   const latest = dayjs.utc(snapshot?.timestamp);
-  const rollup = replayRollup();
   const regions = [...groups].map(([zone, group]) => {
     const local = latest.tz(zone);
     const end = latest
       .subtract(local.minute(), "minute")
       .startOf("minute")
       .format("YYYY-MM-DD HH:mm:ss[Z]");
+    const date = local.format("YYYY-MM-DD") === dayjs().tz(zone).format("YYYY-MM-DD") ? "today" : local.format("D MMM");
+    const time = local.format("h:mm a");
     const ids = group.map(g => g.gymId);
     const history = rollup.then(data => replayHistory(ids, end, zone, data))
       .then(rows => ids.map((id, i) => [id, rows[i]] as const))
@@ -62,11 +64,9 @@ export default async function Home() {
               ...Array<null>(local.hour()).fill(null),
               { count: g.count, percentage: g.percentage },
             ],
-            time: local.format("h:mm a"),
+            time,
             zone: zoneLabel,
-            date: local.isSame(dayjs().tz(zone), "day")
-              ? "today"
-              : local.format("D MMM"),
+            date,
           },
         ];
       }),

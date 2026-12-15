@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import dayjs from "dayjs";
-import { fetchGymTrends, getGymMeta, getGymLiveSnapshot, getGymStats } from "@/lib/fetchData";
+import { fetchGymTrends, type GymMeta, getGymLiveSnapshot, getChartReadings } from "@/lib/fetchData";
 import { getCurrentUser } from "@/lib/current-user";
 import GymDayContent from "./GymDayContent";
 import GymInfoCard from "./GymInfoCard";
@@ -8,15 +8,15 @@ import NearbyGymsCard from "./NearbyGymsCard";
 import FavoriteButton from "./FavoriteButton";
 
 export default async function GymContent({
-  gymName, today, stale,
+  gymName, today, stale, gymMeta,
 }: {
+  gymMeta: GymMeta | null;
   gymName: string;
   today: string;
   stale: boolean;
 }) {
-  const [gymMeta, user] = await Promise.all([getGymMeta(gymName), getCurrentUser()]);
   const [todayData, trendsAll, liveSnapshot] = await Promise.all([
-    getGymStats(gymName, today, gymMeta),
+    getChartReadings(gymName, today, gymMeta),
     gymMeta?.id ? fetchGymTrends(gymMeta.id) : Promise.resolve([]),
     getGymLiveSnapshot(gymName, gymMeta),
   ]);
@@ -34,11 +34,9 @@ export default async function GymContent({
         trendsAll={trendsAll}
         liveSnapshot={liveSnapshot}
       >
-        <FavoriteButton
-          gymName={gymName}
-          initialFavorites={user?.gymPreferences ?? []}
-          isAuthenticated={!!user}
-        />
+        <Suspense fallback={<span className="size-11 shrink-0" />}>
+          <GymFavorite gymName={gymName} />
+        </Suspense>
       </GymDayContent>
       <Suspense fallback={<p role="status">Loading nearby gyms…</p>}>
         <NearbyGymsCard gymName={gymName} />
@@ -58,4 +56,11 @@ export default async function GymContent({
       )}
     </div>
   );
+}
+
+async function GymFavorite({ gymName }: {
+  gymName: string;
+}) {
+  const current = await getCurrentUser();
+  return <FavoriteButton gymName={gymName} initialFavorites={current?.gymPreferences ?? []} isAuthenticated={!!current} />;
 }

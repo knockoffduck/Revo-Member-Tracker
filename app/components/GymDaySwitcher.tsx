@@ -1,5 +1,6 @@
 "use client";
 
+import { loadHistory } from "./gym-history";
 import { useGymDay } from "./GymDay";
 import dayjs from "dayjs";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -8,11 +9,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type GymDaySwitcherProps = {
+  gymName: string;
   todayDate: string;
   timezone: string;
 };
 
 export default function GymDaySwitcher({
+  gymName,
   todayDate,
   timezone,
 }: GymDaySwitcherProps) {
@@ -26,6 +29,10 @@ export default function GymDaySwitcher({
   const nextDisabled = selectedDate >= maxPlannableDate;
   const city = timezone.split("/").pop()?.replaceAll("_", " ");
 
+  function warm(date: string) {
+    if (date < todayDate) void loadHistory(gymName, date).catch(() => {});
+  }
+
   const arrowClass = cn(
     buttonVariants({ variant: "outline", size: "sm" }),
     "h-11 w-11 shrink-0 rounded-lg border-border/70 bg-background p-0",
@@ -35,6 +42,8 @@ export default function GymDaySwitcher({
     <div className="flex items-center justify-between gap-2 md:gap-4">
       <button
         type="button"
+        onPointerDown={() => warm(previousDate)}
+        onFocus={event => { if (event.target.matches(":focus-visible")) warm(previousDate); }}
         onClick={() => selectDate(previousDate)}
         className={arrowClass}
         aria-label={`View ${selectedDay.subtract(1, "day").format("D MMMM YYYY")}`}
@@ -66,6 +75,8 @@ export default function GymDaySwitcher({
         ) : null}
         <button
           type="button"
+          onPointerDown={() => warm(nextDate)}
+          onFocus={event => { if (event.target.matches(":focus-visible")) warm(nextDate); }}
           onClick={() => selectDate(nextDate)}
           className={cn(arrowClass, nextDisabled && "pointer-events-none opacity-40")}
           disabled={nextDisabled}

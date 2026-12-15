@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { getGymMeta, getGymStats, resolveGymDate } from "@/lib/fetchData";
+import { createHash } from "node:crypto";
+import { getChartReadings, getGymMeta, getGymStats, resolveGymDate } from "@/lib/fetchData";
 
 const requestSchema = z.object({ gym: z.string().min(1).max(150), date: z.iso.date() });
 
@@ -12,5 +13,18 @@ export async function GET(request: Request) {
   if (date >= resolveGymDate(meta.timezone || "Australia/Perth").today) {
     return new Response(null, { status: 400 });
   }
-  return Response.json(await getGymStats(gym, date, meta));
+  const chart = new URL(request.url).searchParams.get("format") === "chart";
+  const body = JSON.stringify(chart
+    ? await getChartReadings(gym, date, meta)
+    : await getGymStats(gym, date, meta));
+  const etag = 'W/"' + createHash("sha256").update(body).digest("base64url") + '"';
+  const headers = {
+    "Content-Type": "application/json",
+    "Cache-Control": "public, max-age=60, s-maxage=60",
+    ETag: etag,
+  };
+  if (request.headers.get("if-none-match")?.split(/,\s*/).includes(etag)) {
+    return new Response(null, { status: 304, headers });
+  }
+  return new Response(body, { headers });
 }
