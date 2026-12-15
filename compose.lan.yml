@@ -1,0 +1,11 @@
+# Optional private preview. Only publish the gateway on the two named interfaces.
+services:
+  gateway:
+    ports:
+      - "${TAILSCALE_IP:?Set TAILSCALE_IP}:4120:8080"
+      - "${LAN_IP:?Set LAN_IP}:4120:8080"
+  accounts:
+    environment:
+      # Account writes are same-origin; allow loopback in addition to the two
+      # private preview addresses so local browser checks can sign in and out.
+      BETTER_AUTH_TRUSTED_ORIGINS: "http://localhost:4120,http://127.0.0.1:4120,http://${TAILSCALE_IP}:4120,http://${LAN_IP}:4120"

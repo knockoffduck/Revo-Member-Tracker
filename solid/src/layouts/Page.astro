@@ -4,27 +4,36 @@ import "../../../app/replay.css";
 import "../../../app/map.css";
 import TrackerNav from "../components/TrackerNav";
 import Footer from "../components/Footer";
-import { Clock, Menu } from "lucide-solid";
+import HeaderMenu from "../components/HeaderMenu.astro";
+import { Clock, ArrowLeft, ChevronDown } from "lucide-solid";
 const { title } = Astro.props;
 Astro.response.headers.set("Cache-Control", "private, no-store");
+let profile: { name: string; email: string; isAdmin?: boolean } | undefined;
+const detail = /^\/gyms\/[^/]+\/?$/.test(Astro.url.pathname);
 let account: string[] | null | undefined;
 if (
   Astro.cookies.has("better-auth.session_token") ||
   Astro.cookies.has("__Secure-better-auth.session_token")
 ) {
   try {
-    const res = await fetch(
-      (process.env.ACCOUNT_API || "http://127.0.0.1:4112") +
-        "/api/account/gym-preferences",
-      {
+    const base = process.env.ACCOUNT_API || "http://127.0.0.1:4112";
+    async function read(path: string) {
+      const res = await fetch(base + path, {
         headers: { cookie: Astro.request.headers.get("cookie") || "" },
         signal: AbortSignal.timeout(3000),
         redirect: "error",
-      },
-    );
-    if (!res.ok) throw Error();
-    const payload = await res.json();
-    if (Array.isArray(payload)) account = payload[0].GymPreferences;
+      });
+      if (!res.ok) throw Error();
+      return res.json();
+    }
+    const [prefs, session] = await Promise.all([
+      read("/api/account/gym-preferences"),
+      read("/api/auth/get-session"),
+    ]);
+    if (Array.isArray(prefs)) {
+      account = prefs[0].GymPreferences;
+      profile = session?.user;
+    }
   } catch {
     account = null;
   }
@@ -60,28 +69,45 @@ const clock = new Intl.DateTimeFormat("en-AU", {
     </script>
   </head>
   <body
-    data-tiles={process.env.LOCAL_TILES==="true"?"true":undefined}
+    data-streets={process.env.STREET_MAP ? "true" : undefined}
+    data-tiles={process.env.LOCAL_TILES === "true" ? "true" : undefined}
     data-account={JSON.stringify(account)}
     class="flex min-h-screen flex-col"
   >
     <header class="border-b border-border bg-background">
       <div class="mx-auto flex flex-wrap max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-8 lg:gap-4">
-        <a
-          href="/"
-          class="flex items-center gap-2 whitespace-nowrap font-bold tracking-tight text-lg sm:text-2xl"
-          style="font-family:Space,sans-serif"
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 36 32"
-            width="32"
-            height="32"
-            class="fill-[hsl(var(--revo))]"
+        <div class="lg:hidden">
+          {detail ? (
+            <a
+              href="/gyms"
+              id="back"
+              aria-label="Go back"
+              class="-ml-1 grid size-11 place-items-center rounded-full hover:bg-accent"
+            >
+              <ArrowLeft size={20} />
+            </a>
+          ) : (
+            <HeaderMenu admin={profile?.isAdmin} />
+          )}
+        </div>
+        <div class="min-w-0">
+          <a
+            href="/"
+            class="flex items-center gap-2 whitespace-nowrap font-bold tracking-tight text-lg sm:text-2xl"
+            style="font-family:Space,sans-serif"
           >
-            <path d="M1 20h5v10H1zM10 12h5v18h-5zM19 2h5v28h-5zM28 9h5v21h-5z" />
-          </svg>
-          Revo Tracker
-        </a>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 36 32"
+              width="32"
+              height="32"
+              class="fill-[hsl(var(--revo))]"
+            >
+              <path d="M1 20h5v10H1zM10 12h5v18h-5zM19 2h5v28h-5zM28 9h5v21h-5z" />
+            </svg>
+            Revo Tracker
+          </a>
+        </div>
         <TrackerNav
           path={Astro.url.pathname}
           saved={Astro.url.searchParams.get("view") === "saved"}
@@ -89,28 +115,63 @@ const clock = new Intl.DateTimeFormat("en-AU", {
         <div class="hidden lg:flex ml-auto items-center gap-2 text-sm text-muted-foreground">
           <Clock size={15} />
           {clock} AWST
+          <HeaderMenu admin={profile?.isAdmin} />
         </div>
-        <details class="relative z-50">
-          <summary class="cursor-pointer list-none p-2" aria-label="Menu">
-            <Menu size={19} />
-          </summary>
-          <nav class="absolute right-0 grid w-44 gap-3 rounded-xl border bg-card p-4 shadow-xl">
-            {["about", "how-to-use", "updates", "support", "account"].map(
-              (page) => (
-                <a class="capitalize" href={"/" + page}>
-                  {page.replaceAll("-", " ")}
+        <div class="flex shrink-0 items-center gap-3">
+          {profile ? (
+            <details class="relative" data-menu>
+              <summary
+                aria-label="My account"
+                class="flex h-9 cursor-pointer list-none items-center justify-center rounded-md px-1 text-sm font-medium hover:bg-accent"
+              >
+                <span class="grid size-9 place-items-center rounded-full bg-primary text-primary-foreground">
+                  {profile.name
+                    .split(" ")
+                    .slice(0, 2)
+                    .map((n) => n[0])
+                    .join("")
+                    .toUpperCase() || "Me"}
+                </span>
+                <span class="hidden max-w-24 truncate xl:block">
+                  {profile.name}
+                </span>
+                <ChevronDown class="hidden size-4 sm:block" />
+              </summary>
+              <nav class="absolute right-0 z-[1100] mt-1 min-w-44 max-w-[90vw] rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md">
+                <div class="flex flex-col gap-1 border-b px-2 py-1.5">
+                  <span class="font-medium">{profile.name}</span>
+                  <span class="truncate text-xs text-muted-foreground">
+                    {profile.email}
+                  </span>
+                  {profile.isAdmin && (
+                    <span class="w-fit rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
+                      Admin
+                    </span>
+                  )}
+                </div>
+                <a
+                  class="block rounded-sm px-2 py-1.5 hover:bg-accent"
+                  href="/account"
+                >
+                  My Account
                 </a>
-              ),
-            )}
-            <button id="theme">Toggle theme</button>
-          </nav>
-        </details>
-        <a
-          class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          href={account ? "/account" : "/auth/sign-in"}
-        >
-          {account ? "Account" : "Sign in"}
-        </a>
+                <button
+                  id="signout"
+                  class="block w-full rounded-sm px-2 py-1.5 text-left hover:bg-accent"
+                >
+                  Sign Out
+                </button>
+              </nav>
+            </details>
+          ) : (
+            <a
+              class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90"
+              href="/auth/sign-in"
+            >
+              Sign in
+            </a>
+          )}
+        </div>
       </div>
     </header>
     <main class="flex-1">
@@ -118,10 +179,67 @@ const clock = new Intl.DateTimeFormat("en-AU", {
     </main>
     <Footer />
     <script>
-      document.querySelector("#theme")?.addEventListener("click", () => {
-        const dark = document.documentElement.classList.toggle("dark");
-        localStorage.setItem("theme", dark ? "dark" : "light");
+      const menus =
+        document.querySelectorAll<HTMLDetailsElement>("[data-menu]");
+      function close(menu: HTMLDetailsElement) {
+        menu.open = false;
+        menu.querySelectorAll("details").forEach((d) => (d.open = false));
+      }
+      document.addEventListener("click", (event) => {
+        for (const menu of menus)
+          if (!menu.contains(event.target as Node)) close(menu);
       });
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        for (const menu of menus)
+          if (menu.open) {
+            close(menu);
+            menu.querySelector("summary")?.focus();
+          }
+      });
+      const media = matchMedia("(prefers-color-scheme:dark)");
+      function apply(theme: string) {
+        document.documentElement.classList.toggle(
+          "dark",
+          theme === "dark" || (theme === "system" && media.matches),
+        );
+      }
+      media.addEventListener("change", () => {
+        if (localStorage.getItem("theme") === "system") apply("system");
+      });
+      document.querySelectorAll<HTMLButtonElement>("[data-theme]").forEach(
+        (btn) =>
+          (btn.onclick = () => {
+            const theme = btn.dataset.theme!;
+            apply(theme);
+            menus.forEach(close);
+            localStorage.setItem("theme", theme);
+          }),
+      );
+      document.querySelector("#back")?.addEventListener("click", (event) => {
+        let sameSite = false;
+        try {
+          sameSite =
+            !!document.referrer &&
+            new URL(document.referrer).origin === location.origin;
+        } catch {}
+        // A direct open has no same-site referrer, so fall back to /gyms
+        // rather than leaving the site through history.back().
+        if (sameSite && history.length > 1) {
+          event.preventDefault();
+          history.back();
+        }
+      });
+      document
+        .querySelector("#signout")
+        ?.addEventListener("click", async () => {
+          const result = await fetch("/api/auth/sign-out", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}",
+          });
+          if (result.ok) location.assign("/auth/sign-in");
+        });
     </script>
   </body>
 </html>

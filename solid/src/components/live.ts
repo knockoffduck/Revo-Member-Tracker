@@ -1,28 +1,57 @@
 import { onMount, onCleanup } from "solid-js";
+
+const manualEvent = "tracker:refresh";
+export function requestRefresh() {
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    // A page without a live listener must not leave the button spinning.
+    const timer = setTimeout(() => finish(false), 9000);
+    document.dispatchEvent(new CustomEvent(manualEvent, { detail: finish }));
+  });
+}
+
 export function refreshLive<T>(path: string, update: (data: T) => void) {
   onMount(() => {
     let active = true;
-    let inFlight = false;
-    const tick = async () => {
-      if (document.hidden || inFlight) return;
-      inFlight = true;
+    let pending: Promise<boolean> | undefined;
+    async function load() {
       try {
-        const r = await fetch(path, { signal: AbortSignal.timeout(8000) });
-        if (!r.ok) return;
-        const data = await r.json();
+        const response = await fetch(path, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok) return false;
+        const data = await response.json();
         if (active) update(data);
+        return true;
       } catch {
-        /* Keep the last complete reading while offline. */
-      } finally {
-        inFlight = false;
+        // Keep the last complete reading while offline.
+        return false;
       }
+    }
+    const refresh = () =>
+      (pending ??= load().finally(() => {
+        pending = undefined;
+      }));
+    const tick = () => {
+      if (!document.hidden) void refresh();
     };
+    const manual = (event: Event) =>
+      void refresh().then((event as CustomEvent<(ok: boolean) => void>).detail);
     const interval = setInterval(tick, 60000);
     document.addEventListener("visibilitychange", tick);
+    document.addEventListener(manualEvent, manual);
     onCleanup(() => {
       active = false;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", tick);
+      document.removeEventListener(manualEvent, manual);
     });
   });
 }

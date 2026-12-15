@@ -153,3 +153,6 @@ main :where(input,select,textarea):focus-visible { outline-color: hsl(var(--ring
   text-shadow: 0 1px 3px var(--paper);
   pointer-events: none;
 }
+
+html.dark { color-scheme: dark; }
+[data-menu] summary::-webkit-details-marker { display: none; }

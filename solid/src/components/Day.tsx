@@ -187,8 +187,12 @@ export default function Day({
           liveCount={isToday ? currentCount : null}
         >
           <button
-            class="grid size-11 place-items-center rounded-full hover:bg-muted aria-pressed:text-red-500"
-            aria-label={"Favourite " + liveSnapshot.gymName}
+            class={`grid size-11 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${has(liveSnapshot.gymName) ? "text-red-500 hover:bg-red-500/10" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+            aria-label={
+              has(liveSnapshot.gymName)
+                ? `Remove ${liveSnapshot.gymName} from favourites`
+                : `Add ${liveSnapshot.gymName} to favourites`
+            }
             aria-pressed={has(liveSnapshot.gymName)}
             onClick={() => toggle(liveSnapshot.gymName)}
           >

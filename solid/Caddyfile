@@ -6,7 +6,7 @@
 	bind {$BIND:0.0.0.0}
 	encode zstd gzip
 	@next header RSC 1
-	@public path / /gyms /gyms/* /history/* /live.json /plans/* /_astro/* /replay/* /favicons/* /splash/* /RevoTracker-logo.svg
+	@public path / /gyms /gyms/* /history/* /live.json /map/* /plans/* /_astro/* /replay/* /favicons/* /splash/* /RevoTracker-logo.svg
 	header @public {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin

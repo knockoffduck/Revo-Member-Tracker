@@ -18,7 +18,7 @@ export default function GymFloorPlan({
   return (
     <>
       <a
-        class="inline-flex h-11 items-center gap-2 rounded-md border px-3 text-sm"
+        class="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-sm hover:bg-accent hover:text-accent-foreground"
         href={src}
         aria-haspopup="dialog"
         onClick={(event) => {
@@ -51,7 +51,7 @@ export default function GymFloorPlan({
             {gymName} floor plan
           </h2>
           <button
-            class="h-11 w-11 shrink-0"
+            class="grid h-11 w-11 shrink-0 place-items-center rounded-md hover:bg-accent"
             aria-label="Close floor plan"
             onClick={() => dialog?.close()}
           >
@@ -97,7 +97,7 @@ export default function GymFloorPlan({
               </div>
               <div class="flex flex-wrap items-center justify-between border-t px-3 py-2">
                 <button
-                  class="h-11 gap-2"
+                  class="inline-flex h-11 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
                   disabled={status() !== "ready"}
                   onClick={() => setZoomed(!zoomed())}
                 >
@@ -109,7 +109,7 @@ export default function GymFloorPlan({
                   {zoomed() ? "Fit to screen" : "Zoom in"}
                 </button>
                 <a
-                  class="inline-flex h-11 items-center gap-2 rounded-md border px-3 text-sm"
+                  class="inline-flex h-11 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
                   href={src}
                   target="_blank"
                   rel="noopener noreferrer"

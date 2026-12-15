@@ -31,7 +31,9 @@ try {
     );
     await p.locator('a[href="/gyms/Belmont"]').first().click();
     await p.locator("svg[role=application]").first().waitFor();
-    await p.getByRole("button", { name: "Favourite Belmont" }).click();
+    await p
+      .getByRole("button", { name: "Remove Belmont from favourites" })
+      .click();
     await p.waitForFunction(() => localStorage.gymFavorites === "[]");
     console.log(width, "search, favourites, gym navigation OK");
     await p.locator('button[aria-label^="View "]').first().click();

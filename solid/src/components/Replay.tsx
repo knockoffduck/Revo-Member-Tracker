@@ -93,6 +93,8 @@ export default function Replay(initial: {
       timeline.scrollLeft =
         selected.offsetLeft - (timeline.clientWidth - selected.offsetWidth) / 2;
   });
+  const hasHistory = () =>
+    now() === 0 || picked().series.slice(0, -1).some(Boolean);
   const current = () => picked().series[hour()];
   const label = () => (hour() === now() ? picked().time : hourLabel(hour()));
   const ranked = createMemo(() =>
@@ -115,7 +117,6 @@ export default function Replay(initial: {
   const favorite = () => isFavorite(picked().name);
   return (
     <>
-      {" "}
       <Stale freshness={live.freshness} />
       <div class="tracker signal hybrid replay">
         <div class="replay-view">
@@ -157,7 +158,7 @@ export default function Replay(initial: {
             </button>
             {regions().map((r) => (
               <button
-                aria-pressed={r === region()}
+                aria-pressed={r.state === region()?.state}
                 onClick={() => chooseState(r.state)}
               >
                 {r.state} {r.city && <span>{r.city}</span>}{" "}
@@ -199,7 +200,9 @@ export default function Replay(initial: {
                     onChange={(e) => select(e.target.value)}
                   >
                     {gyms().map((g) => (
-                      <option value={g.id}>{g.name}</option>
+                      <option value={g.id} selected={g.id === picked().id}>
+                        {g.name}
+                      </option>
                     ))}
                   </select>
                   <ChevronDown size={18} />
@@ -241,12 +244,12 @@ export default function Replay(initial: {
                   ? "Quietest in " + region()!.state + " at " + label()
                   : "Quietest across Australia"}
               </h2>
-              <div class="leaders()">
+              <div class="leaders">
                 {leaders().length ? (
                   leaders().map(({ g, value }) => (
                     <button
                       class={level(value).toLowerCase()}
-                      aria-pressed={g === picked()}
+                      aria-pressed={g.id === picked().id}
                       onClick={() => select(g.id)}
                     >
                       <span>{g.name}</span>
@@ -268,7 +271,7 @@ export default function Replay(initial: {
               <div class="stepper">
                 <button
                   aria-label="Previous hour"
-                  disabled={!hour() || !picked().series.length}
+                  disabled={!hour() || !hasHistory()}
                   onClick={() => changeHour(hour() - 1)}
                 >
                   <ChevronLeft />
@@ -285,6 +288,9 @@ export default function Replay(initial: {
                 </button>
               </div>
             </div>
+            {!hasHistory() && (
+              <small role="status">Hourly history unavailable</small>
+            )}
             <div
               ref={timeline}
               class="timeline"
@@ -306,7 +312,7 @@ export default function Replay(initial: {
                     aria-label={
                       t + ", " + (r ? r.count + " members" : "no reading")
                     }
-                    disabled={i !== now() && !picked().series.length}
+                    disabled={i !== now() && !hasHistory()}
                     aria-pressed={hour() === i}
                     onClick={() => changeHour(i === now() ? null : i)}
                   >

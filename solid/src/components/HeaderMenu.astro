@@ -1,0 +1,60 @@
+---
+import { Menu, Sun, Moon } from "lucide-solid";
+const { admin = false } = Astro.props;
+const items = [
+  ["/gyms", "Gyms"],
+  ["/updates", "Updates"],
+  ["/about", "About"],
+  ["/support", "Support"],
+  ["/how-to-use", "How to Use"],
+];
+---
+
+<details class="relative" data-menu>
+  <summary
+    aria-label="Toggle menu"
+    class="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-md text-foreground hover:bg-accent hover:text-accent-foreground"
+  >
+    <Menu size={24} />
+  </summary>
+  <nav class="absolute left-0 top-full z-[1100] mt-3 w-[200px] rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md lg:left-auto lg:right-0">
+    {items.map(([url, label]) => (
+      <a
+        class="block rounded-sm px-2 py-1.5 hover:bg-accent focus:bg-accent"
+        href={url}
+      >
+        {label}
+      </a>
+    ))}
+    {admin && (
+      <a
+        class="block border-t px-2 py-1.5 font-semibold text-primary hover:bg-accent"
+        href="/admin/diagnostics"
+      >
+        Admin
+      </a>
+    )}
+    <div class="mt-1 flex items-center justify-between border-t p-2">
+      <span class="pl-2">Theme</span>
+      <details class="relative">
+        <summary
+          aria-label="Toggle theme"
+          class="grid size-9 cursor-pointer list-none place-items-center rounded-md border border-input bg-background shadow-sm hover:bg-accent"
+        >
+          <Moon class="hidden size-5 dark:block" />
+          <Sun class="size-5 dark:hidden" />
+        </summary>
+        <div class="absolute right-0 mt-1 w-32 rounded-md border bg-popover p-1 shadow-md">
+          {["Light", "Dark", "System"].map((t) => (
+            <button
+              data-theme={t.toLowerCase()}
+              class="block w-full rounded-sm px-2 py-1.5 text-left hover:bg-accent"
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </details>
+    </div>
+  </nav>
+</details>

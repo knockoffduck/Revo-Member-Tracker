@@ -15,7 +15,9 @@ export default function AustraliaMap(props: {
 }) {
   let node!: HTMLDivElement, map!: L.Map;
   const [zoom, setZoom] = createSignal(4);
-  const [missing, setMissing] = createSignal(false);
+  const [status, setStatus] = createSignal<"loading" | "error" | "ready">(
+    "ready",
+  );
   function fit() {
     const points = mainCluster(props.target.state, props.gyms).points;
     if (points.length)
@@ -27,6 +29,7 @@ export default function AustraliaMap(props: {
       });
   }
   onMount(() => {
+    let active = true;
     map = L.map(node, {
       zoomControl: false,
       minZoom: 3,
@@ -37,15 +40,36 @@ export default function AustraliaMap(props: {
         [6, 179],
       ],
     }).setView([-27, 134], 4);
-    if (!document.body.hasAttribute("data-tiles")) localMap(map);
-    else
-      L.tileLayer("/tiles/{z}/{x}/{y}.png", {
-        noWrap: true,
-        attribution:
-          '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>',
-      })
-        .on("tileerror", () => setMissing(true))
+    function addLayer(layer: L.GridLayer) {
+      if (!active) return;
+      let failed = false;
+      layer
+        .on("loading", () => {
+          failed = false;
+          setStatus("loading");
+        })
+        .on("tileerror", () => {
+          failed = true;
+        })
+        .on("load", () => setStatus(failed ? "error" : "ready"))
         .addTo(map);
+    }
+    if (document.body.hasAttribute("data-streets")) {
+      setStatus("loading");
+      void import("./street-map")
+        .then(({ streetLayer }) => addLayer(streetLayer()))
+        .catch(() => {
+          if (active) setStatus("error");
+        });
+    } else if (document.body.hasAttribute("data-tiles")) {
+      addLayer(
+        L.tileLayer("/tiles/{z}/{x}/{y}.png", {
+          noWrap: true,
+          attribution:
+            '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
+        }),
+      );
+    } else localMap(map);
     const observer = new ResizeObserver(() => map.invalidateSize());
     observer.observe(node);
     map.on("zoomend", () => setZoom(map.getZoom()));
@@ -77,14 +101,18 @@ export default function AustraliaMap(props: {
           const item = feature.properties;
           if ("cluster" in item) {
             const members = index.getLeaves(item.cluster_id, item.point_count);
-            const marker = L.marker([lat, lng])
+            const description = item.point_count + " gyms · Zoom in";
+            const marker = L.marker([lat, lng], {
+              title: description,
+              icon: L.divIcon(),
+            })
               .on("click", () =>
                 map.setView(
                   [lat, lng],
                   index.getClusterExpansionZoom(item.cluster_id),
                 ),
               )
-              .bindTooltip(item.point_count + " gyms · Zoom in");
+              .bindTooltip(description);
             createEffect(() =>
               marker.setIcon(
                 L.divIcon({
@@ -101,10 +129,12 @@ export default function AustraliaMap(props: {
               ),
             );
             marker.addTo(markers);
+            marker.getElement()?.setAttribute("aria-label", description);
           } else {
             const g = item.gym;
-            const marker = L.marker([lat, lng]).on("click", () =>
-              props.pick(g.id),
+            const marker = L.marker([lat, lng], { icon: L.divIcon() }).on(
+              "click",
+              () => props.pick(g.id),
             );
             const tip = document.createElement("span");
             marker.bindTooltip(tip);
@@ -126,14 +156,20 @@ export default function AustraliaMap(props: {
                   html: String(r?.count ?? "—"),
                 }),
               );
+              marker.options.title = tip.textContent;
               marker.getElement()?.setAttribute("aria-label", tip.textContent);
+              marker.getElement()?.setAttribute("title", tip.textContent);
             });
             marker.addTo(markers);
+            marker
+              .getElement()
+              ?.setAttribute("aria-label", tip.textContent || g.name);
           }
         }
       });
     });
     onCleanup(() => {
+      active = false;
       observer.disconnect();
       map.remove();
     });
@@ -141,9 +177,11 @@ export default function AustraliaMap(props: {
   return (
     <div class="night-map" role="group" aria-label="Australian gym locations">
       <div ref={node} class="aus-map absolute inset-0 size-full" />
-      {missing() && (
+      {status() !== "ready" && (
         <div class="tile-status" role="status">
-          Some streets could not load. Gym pins are still available.
+          {status() === "loading"
+            ? "Loading streets…"
+            : "Some streets could not load. Gym pins are still available."}
         </div>
       )}
       <div class="map-tools">

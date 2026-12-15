@@ -17,9 +17,12 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const origin = process.env.BETTER_AUTH_URL;
+  const caller = request.headers.get("origin");
+  const trusted = process.env.BETTER_AUTH_TRUSTED_ORIGINS?.split(",") ?? [];
   if (
     !origin ||
-    request.headers.get("origin") !== new URL(origin).origin ||
+    !caller ||
+    (caller !== new URL(origin).origin && !trusted.includes(caller)) ||
     request.headers.get("content-type")?.split(";")[0] !== "application/json"
   )
     return new Response(null, { status: 403 });

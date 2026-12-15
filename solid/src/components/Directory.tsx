@@ -238,9 +238,18 @@ export default function Directory(initial: {
   const handleToggleDirection = () => handleSort(settings().sortKey);
   onMount(() => {
     try {
+      const preferred = JSON.parse(document.body.dataset.account ?? "null");
+      const savedView = props.view
+        ? props.view === "saved"
+        : Array.isArray(preferred) && preferred.length > 0;
+      set({ ...defaults, favoritesOnly: savedView });
       const s = JSON.parse(localStorage.getItem(key) || "{}");
       if (
         typeof s.query === "string" &&
+        typeof s.selectedState === "string" &&
+        typeof s.quietOnly === "boolean" &&
+        typeof s.showClosed === "boolean" &&
+        ["asc", "desc"].includes(s.sortDirection) &&
         SORT_OPTIONS.some((o) => o.key === s.sortKey)
       )
         set({
@@ -248,7 +257,7 @@ export default function Directory(initial: {
           ...s,
           favoritesOnly: props.view
             ? props.view === "saved"
-            : !!s.favoritesOnly,
+            : (s.favoritesOnly ?? savedView),
         });
     } catch {}
     function resize() {
@@ -396,7 +405,7 @@ export default function Directory(initial: {
                 : `${processedGyms().length} of ${props.data.length} locations`}
             </p>
           </div>
-          <RefreshButton class="h-11" />
+          <RefreshButton class="h-11" reload />
         </header>
 
         {props.freshness ? (

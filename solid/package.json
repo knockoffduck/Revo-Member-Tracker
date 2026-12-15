@@ -25,6 +25,7 @@
     "dayjs": "^1.11.23",
     "leaflet": "^1.9.4",
     "lucide-solid": "^1.91.0",
+    "protomaps-leaflet": "^5.1.0",
     "solid-js": "1",
     "supercluster": "^9.1.0",
     "tailwind-merge": "^3.7.3",

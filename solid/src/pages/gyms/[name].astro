@@ -1,8 +1,11 @@
 ---
 import Page from "../../layouts/Page.astro";
 import { snapshot, detail } from "../../lib/data";
-import { location } from "../../lib/replay-map";
-import { calculateDistance } from "../../lib/postcodeData";
+import type { Gym } from "../../app/gyms/_types";
+import {
+  calculateDistance,
+  getPostcodeCoordinates,
+} from "../../lib/postcodeData";
 import { revoSlug, movedTo } from "../../lib/revo-location";
 import floorPlans from "../../lib/floor-plans.json";
 import Detail from "../../components/Detail";
@@ -36,11 +39,16 @@ const week = buildWeekOutlook({
   todayDate: today,
 });
 const plan = (floorPlans as Record<string, string>)[revoSlug(gym.gymName)];
-const centre = location(gym);
+function nearbyPosition(g: Gym) {
+  return g.latitude && g.longitude
+    ? { lat: g.latitude, lng: g.longitude }
+    : getPostcodeCoordinates(g.postcode);
+}
+const centre = nearbyPosition(gym);
 const nearby = centre
   ? s.data
       .flatMap((g) => {
-        const point = location(g);
+        const point = nearbyPosition(g);
         if (!point || g.gymId === gym.gymId || g.percentage == null) return [];
         const distance = calculateDistance(
           centre.lat,
@@ -66,7 +74,7 @@ const nearby = centre
 ---
 
 <Page title={gym.gymName + " live member count"}>
-  <div class="mx-auto w-full max-w-6xl px-4 pb-6 sm:px-8 sm:pb-9">
+  <div class="mx-auto w-full max-w-6xl px-4 pb-10 sm:px-8">
     <Detail
       client:load
       gym={gym}
@@ -78,7 +86,11 @@ const nearby = centre
       freshness={s.freshness}
       floorPlan={plan ? "/plans/" + revoSlug(gym.gymName) : undefined}
     />
-    <Nearby nearbyGyms={nearby} />
+    {nearby.length > 0 && (
+      <div class="pt-4">
+        <Nearby nearbyGyms={nearby} />
+      </div>
+    )}
     <div class="mt-4">
       <GymInfoCard gymName={gym.gymName} details={gym} />
     </div>

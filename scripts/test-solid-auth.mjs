@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-const origin = "http://localhost:4120";
+const origin = process.env.ORIGIN || "http://localhost:4120";
 let cookie = "";
 async function call(path, body, expected = 200) {
   const r = await fetch(origin + path, {

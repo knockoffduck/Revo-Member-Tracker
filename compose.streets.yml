@@ -1,0 +1,14 @@
+# Use the local Shortbread archive for the Leaflet street layer.
+# Fetch it with `node scripts/fetch-streets.mjs`. Data © OpenStreetMap
+# contributors (ODbL 1.0), published by Geofabrik.
+services:
+  web:
+    environment:
+      STREET_MAP: /maps/australia.mbtiles
+    volumes:
+      - type: bind
+        source: ${AUSTRALIA_MBTILES:-./.local-maps/australia.mbtiles}
+        target: /maps/australia.mbtiles
+        read_only: true
+        bind:
+          create_host_path: false

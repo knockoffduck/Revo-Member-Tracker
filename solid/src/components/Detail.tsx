@@ -5,6 +5,7 @@ import type { Gym } from "../app/gyms/_types";
 import type { ChartReading, GymTrend, DataFreshness } from "../lib/fetchData";
 import { favorites } from "./favorites";
 import Day from "./Day";
+import DayPlaceholder from "./DayPlaceholder";
 import Stale from "./StaleDataBanner";
 import FloorPlan from "./FloorPlan";
 import type { WeekDayOutlook } from "./WeekPlanner";
@@ -48,6 +49,29 @@ export default function Detail(initial: Props) {
         setView({ date: data.today, rows: data.rows });
     },
   );
+  const fetching = new Map<string, Promise<ChartReading[]>>();
+  function load(d: string) {
+    const existing = fetching.get(d);
+    if (existing) return existing;
+    const task = fetch(
+      "/history/" + encodeURIComponent(p.gym.gymId) + "/" + d,
+      { signal: AbortSignal.timeout(10000) },
+    )
+      .then(async (response) => {
+        if (!response.ok) throw Error("Could not load history");
+        const rows: ChartReading[] = await response.json();
+        if (saved.size >= 16) saved.delete(saved.keys().next().value!);
+        saved.set(d, { rows, expires: Date.now() + 60000 });
+        return rows;
+      })
+      .finally(() => fetching.delete(d));
+    fetching.set(d, task);
+    return task;
+  }
+  function warm(d: string) {
+    if (d < p.today && (saved.get(d)?.expires ?? 0) <= Date.now())
+      void load(d).catch(() => {});
+  }
   let request = 0;
   async function select(d: string) {
     if (d > last) return;
@@ -65,20 +89,14 @@ export default function Detail(initial: Props) {
     }
     setView(undefined);
     try {
-      const r = await fetch(
-        "/history/" + encodeURIComponent(p.gym.gymId) + "/" + d,
-      );
-      if (!r.ok) throw Error();
-      const rows: ChartReading[] = await r.json();
-      if (saved.size >= 16) saved.delete(saved.keys().next().value!);
-      saved.set(d, { rows, expires: Date.now() + 60000 });
+      const rows = await load(d);
       if (request === key) setView({ date: d, rows });
     } catch {
       if (request === key) setFailed(true);
     }
   }
   const arrow =
-    "inline-flex items-center justify-center h-11 w-11 shrink-0 rounded-lg border border-border/70 bg-background p-0 hover:bg-muted disabled:opacity-40";
+    "inline-flex items-center justify-center h-11 w-11 shrink-0 rounded-lg border border-border/70 bg-background p-0 text-xs font-medium shadow-sm hover:bg-accent hover:text-accent-foreground disabled:opacity-40";
   return (
     <>
       <header class="flex flex-col justify-between gap-4 py-5 sm:py-7 md:flex-row md:items-center">
@@ -93,6 +111,11 @@ export default function Detail(initial: Props) {
         <div class="flex items-center justify-between gap-2 md:gap-4">
           <button
             class={arrow}
+            onPointerDown={() => warm(shift(-1))}
+            onFocus={(event) => {
+              if (event.currentTarget.matches(":focus-visible"))
+                warm(shift(-1));
+            }}
             onClick={() => select(shift(-1))}
             aria-label={
               "View " + day().subtract(1, "day").format("D MMMM YYYY")
@@ -112,7 +135,7 @@ export default function Detail(initial: Props) {
           <div class="flex shrink-0 items-center gap-1.5">
             {date() !== p.today && (
               <button
-                class="h-11 rounded-lg bg-secondary px-3 text-sm font-medium"
+                class="h-11 rounded-lg bg-secondary px-3 text-sm font-medium text-secondary-foreground shadow-sm hover:bg-secondary/80"
                 onClick={() => select(p.today)}
               >
                 Today
@@ -121,6 +144,11 @@ export default function Detail(initial: Props) {
             <button
               class={arrow}
               disabled={date() >= last}
+              onPointerDown={() => warm(shift(1))}
+              onFocus={(event) => {
+                if (event.currentTarget.matches(":focus-visible"))
+                  warm(shift(1));
+              }}
               onClick={() => select(shift(1))}
               aria-label={"View " + day().add(1, "day").format("D MMMM YYYY")}
             >
@@ -143,7 +171,7 @@ export default function Detail(initial: Props) {
               later.
             </p>
           ) : (
-            <p role="status">Loading readings…</p>
+            <DayPlaceholder />
           )
         }
       >
