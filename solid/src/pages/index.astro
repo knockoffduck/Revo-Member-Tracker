@@ -1,0 +1,19 @@
+---
+import Page from "../layouts/Page.astro";
+import Replay from "../components/Replay";
+
+import { snapshot, pins } from "../lib/data";
+const s = await snapshot().catch(() => null);
+const all = s ? pins(s) : [];
+if (!all.length) Astro.response.status = 503;
+---
+
+<Page title="Live gym attendance">
+  <div class="mx-auto max-w-[1440px] [container-type:inline-size]">
+    {s && all.length ? (
+      <Replay client:load all={all} freshness={s.freshness} />
+    ) : (
+      <h1 class="p-10 text-2xl">Gym readings are unavailable</h1>
+    )}
+  </div>
+</Page>

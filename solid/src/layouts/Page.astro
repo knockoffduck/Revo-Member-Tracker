@@ -1,0 +1,127 @@
+---
+import "../style.css";
+import "../../../app/replay.css";
+import "../../../app/map.css";
+import TrackerNav from "../components/TrackerNav";
+import Footer from "../components/Footer";
+import { Clock, Menu } from "lucide-solid";
+const { title } = Astro.props;
+Astro.response.headers.set("Cache-Control", "private, no-store");
+let account: string[] | null | undefined;
+if (
+  Astro.cookies.has("better-auth.session_token") ||
+  Astro.cookies.has("__Secure-better-auth.session_token")
+) {
+  try {
+    const res = await fetch(
+      (process.env.ACCOUNT_API || "http://127.0.0.1:4112") +
+        "/api/account/gym-preferences",
+      {
+        headers: { cookie: Astro.request.headers.get("cookie") || "" },
+        signal: AbortSignal.timeout(3000),
+        redirect: "error",
+      },
+    );
+    if (!res.ok) throw Error();
+    const payload = await res.json();
+    if (Array.isArray(payload)) account = payload[0].GymPreferences;
+  } catch {
+    account = null;
+  }
+}
+const clock = new Intl.DateTimeFormat("en-AU", {
+  timeZone: "Australia/Perth",
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+}).format(new Date());
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="manifest" href="/manifest.json" />
+    <title>{title} | Revo Tracker</title>
+    <script is:inline>
+      try {
+        const t = localStorage.getItem("theme");
+        document.documentElement.classList.toggle(
+          "dark",
+          !t ||
+            t === "dark" ||
+            (t === "system" &&
+              matchMedia("(prefers-color-scheme:dark)").matches),
+        );
+      } catch {}
+    </script>
+  </head>
+  <body
+    data-tiles={process.env.LOCAL_TILES==="true"?"true":undefined}
+    data-account={JSON.stringify(account)}
+    class="flex min-h-screen flex-col"
+  >
+    <header class="border-b border-border bg-background">
+      <div class="mx-auto flex flex-wrap max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-8 lg:gap-4">
+        <a
+          href="/"
+          class="flex items-center gap-2 whitespace-nowrap font-bold tracking-tight text-lg sm:text-2xl"
+          style="font-family:Space,sans-serif"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 36 32"
+            width="32"
+            height="32"
+            class="fill-[hsl(var(--revo))]"
+          >
+            <path d="M1 20h5v10H1zM10 12h5v18h-5zM19 2h5v28h-5zM28 9h5v21h-5z" />
+          </svg>
+          Revo Tracker
+        </a>
+        <TrackerNav
+          path={Astro.url.pathname}
+          saved={Astro.url.searchParams.get("view") === "saved"}
+        />
+        <div class="hidden lg:flex ml-auto items-center gap-2 text-sm text-muted-foreground">
+          <Clock size={15} />
+          {clock} AWST
+        </div>
+        <details class="relative z-50">
+          <summary class="cursor-pointer list-none p-2" aria-label="Menu">
+            <Menu size={19} />
+          </summary>
+          <nav class="absolute right-0 grid w-44 gap-3 rounded-xl border bg-card p-4 shadow-xl">
+            {["about", "how-to-use", "updates", "support", "account"].map(
+              (page) => (
+                <a class="capitalize" href={"/" + page}>
+                  {page.replaceAll("-", " ")}
+                </a>
+              ),
+            )}
+            <button id="theme">Toggle theme</button>
+          </nav>
+        </details>
+        <a
+          class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          href={account ? "/account" : "/auth/sign-in"}
+        >
+          {account ? "Account" : "Sign in"}
+        </a>
+      </div>
+    </header>
+    <main class="flex-1">
+      <slot />
+    </main>
+    <Footer />
+    <script>
+      document.querySelector("#theme")?.addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      });
+    </script>
+  </body>
+</html>

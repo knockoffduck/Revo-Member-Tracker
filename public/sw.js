@@ -1,22 +1,6 @@
-/*
- * Revo Tracker service worker.
- *
- * Goal: the installed iOS home-screen app should paint from cache on launch
- * instead of paying DNS + TLS + full server render on every cold open.
- *
- * Strategy
- *  - /_next/static/*, /favicons/*, images, fonts -> cache-first (immutable content)
- *  - navigations                                -> stale-while-revalidate (instant paint,
- *                                                  refreshed in the background)
- *  - /api/*, /auth/*, RSC payloads (_rsc)       -> network only, never cached
- *
- * Rules that keep this safe:
- *  - Never resolve a fetch with undefined; failures fall back to the offline page.
- *  - Only cache same-origin GETs that returned ok and are not redirects.
- *  - Bump VERSION on a deploy that changes the shell so stale HTML is dropped.
- */
-
-const VERSION = "v7";
+// Cache static assets only. Always request fresh navigation HTML because
+// the same browser can switch between signed-in users.
+const VERSION = "v8";
 const STATIC_CACHE = `revo-static-${VERSION}`;
 const PAGE_CACHE = `revo-pages-${VERSION}`;
 
@@ -43,7 +27,7 @@ self.addEventListener("install", (event) => {
       // "navigate" mode, and a string key is always stored as a plain GET.
       const cache = await caches.open(PAGE_CACHE);
       await Promise.allSettled(
-        ["/", "/manifest.json"].map(async (path) => {
+        ["/manifest.json"].map(async (path) => {
           const res = await fetch(path, { credentials: "same-origin" });
           if (res.ok) await cache.put(new URL(path, self.location.origin).href, res);
         }),
@@ -74,20 +58,6 @@ function isCacheable(res) {
   return res && res.ok && res.type !== "opaque" && !res.redirected;
 }
 
-// Cache API keys: navigations arrive as mode:"navigate", which put() rejects.
-// A dated gym view must never overwrite today's summary or another day.
-function pageKey(request) {
-  const u = new URL(request.url);
-  const date = u.searchParams.get("date");
-  const key = u.origin + u.pathname;
-  return u.pathname.startsWith("/gyms/") && /^\d{4}-\d{2}-\d{2}$/.test(date)
-    ? key + "?date=" + date
-    : key;
-}
-
-// Every cache write goes through event.waitUntil(): without it the worker can
-// be torn down as soon as the response settles and the write is dropped, which
-// is exactly why navigations never cached on the first attempt.
 async function cacheFirst(event, request, cacheName) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
@@ -103,30 +73,10 @@ async function cacheFirst(event, request, cacheName) {
   }
 }
 
-async function navigation(event, request, cacheName) {
-  const cache = await caches.open(cacheName);
-  const key = pageKey(request);
-  const cached = await cache.match(key);
-
-  if (cached) {
-    // Paint from disk immediately, refresh in the background.
-    event.waitUntil(
-      (async () => {
-        try {
-          const res = await fetch(request);
-          if (isCacheable(res)) await cache.put(key, res.clone());
-        } catch {
-          /* offline: keep serving the cached copy */
-        }
-      })(),
-    );
-    return cached;
-  }
-
+// Account state can change between navigations, even on the same device.
+async function navigation(request) {
   try {
-    const res = await fetch(request);
-    if (isCacheable(res)) event.waitUntil(cache.put(key, res.clone()).catch(() => {}));
-    return res;
+    return await fetch(request);
   } catch {
     return new Response(OFFLINE_HTML, {
       status: 200,
@@ -154,7 +104,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (
-    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/_astro/") || url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/favicons/") ||
     url.pathname.startsWith("/splash/") ||
     /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?|ttf)$/i.test(url.pathname)
@@ -164,6 +114,6 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate") {
-    event.respondWith(navigation(event, request, PAGE_CACHE));
+    event.respondWith(navigation(request));
   }
 });

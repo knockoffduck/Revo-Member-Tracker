@@ -1,5 +1,5 @@
 "use server";
-import { createAdminPb } from "@/lib/server/pocketbase";
+
 import { getSessionOrThrow } from "@/lib/authz";
 import { db } from "@/app/db/database";
 import { user } from "@/app/db/schema";
@@ -22,13 +22,11 @@ export const setGymPreferences = async (formData: FormData) => {
 	const selectedGyms = validationResult.data;
 
 	if (selectedGyms.length > 0) {
-		const pb = await createAdminPb();
-		const validGyms = await pb.collection("Revo_Gyms").getFullList({
-			filter: "active=true",
-			batch: 200,
-		});
+		const response = await fetch((process.env.DATA_API || "http://127.0.0.1:4111") + "/snapshot", { cache: "no-store", signal: AbortSignal.timeout(4000) });
+        if (!response.ok) throw new Error("Gym data unavailable");
+        const validGyms: { name: string }[] = (await response.json()).gyms;
 
-		const allowedGymNames = new Set(validGyms.map((gym) => gym.name));
+        const allowedGymNames = new Set(validGyms.map((gym) => gym.name));
 		const allSelectionsAreValid = selectedGyms.every((gym) =>
 			allowedGymNames.has(gym)
 		);

@@ -1,0 +1,170 @@
+import { createSignal, createEffect, onMount, onCleanup } from "solid-js";
+import { LocateFixed, Plus, Minus } from "lucide-solid";
+import L from "leaflet";
+import { localMap } from "./local-map";
+import Supercluster from "supercluster";
+import { mainCluster, type ReplayPin } from "../lib/replay-map";
+import { getCrowdLevelMeta } from "./CrowdLevelBadge";
+import "leaflet/dist/leaflet.css";
+export default function AustraliaMap(props: {
+  gyms: ReplayPin[];
+  picked: ReplayPin;
+  target: { state: string; gym?: string };
+  pick: (id: string) => void;
+  hour: number | null;
+}) {
+  let node!: HTMLDivElement, map!: L.Map;
+  const [zoom, setZoom] = createSignal(4);
+  const [missing, setMissing] = createSignal(false);
+  function fit() {
+    const points = mainCluster(props.target.state, props.gyms).points;
+    if (points.length)
+      map.fitBounds(L.latLngBounds(points.map((g) => [g.lat, g.lng])), {
+        paddingTopLeft: [40, 80],
+        paddingBottomRight: [55, 45],
+        maxZoom: 12,
+        animate: false,
+      });
+  }
+  onMount(() => {
+    map = L.map(node, {
+      zoomControl: false,
+      minZoom: 3,
+      maxZoom: 18,
+      scrollWheelZoom: "center",
+      maxBounds: [
+        [-57, 87],
+        [6, 179],
+      ],
+    }).setView([-27, 134], 4);
+    if (!document.body.hasAttribute("data-tiles")) localMap(map);
+    else
+      L.tileLayer("/tiles/{z}/{x}/{y}.png", {
+        noWrap: true,
+        attribution:
+          '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>',
+      })
+        .on("tileerror", () => setMissing(true))
+        .addTo(map);
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(node);
+    map.on("zoomend", () => setZoom(map.getZoom()));
+    const markers = L.layerGroup().addTo(map);
+    createEffect(() => {
+      const g = props.gyms.find((g) => g.id === props.target.gym);
+      if (g)
+        map.setView([g.lat, g.lng], Math.max(13, map.getZoom()), {
+          animate: false,
+        });
+      else fit();
+    });
+    createEffect(() => {
+      const index = new Supercluster<{ gym: ReplayPin }>({
+        radius: 74,
+        extent: 256,
+        maxZoom: 16,
+      }).load(
+        props.gyms.map((gym) => ({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [gym.lng, gym.lat] },
+          properties: { gym },
+        })),
+      );
+      createEffect(() => {
+        markers.clearLayers();
+        for (const feature of index.getClusters([110, -46, 156, -9], zoom())) {
+          const [lng, lat] = feature.geometry.coordinates;
+          const item = feature.properties;
+          if ("cluster" in item) {
+            const members = index.getLeaves(item.cluster_id, item.point_count);
+            const marker = L.marker([lat, lng])
+              .on("click", () =>
+                map.setView(
+                  [lat, lng],
+                  index.getClusterExpansionZoom(item.cluster_id),
+                ),
+              )
+              .bindTooltip(item.point_count + " gyms · Zoom in");
+            createEffect(() =>
+              marker.setIcon(
+                L.divIcon({
+                  className:
+                    "gym-cluster" +
+                    (members.some(
+                      (m) => m.properties.gym.id === props.picked.id,
+                    )
+                      ? " selected"
+                      : ""),
+                  iconSize: [46, 40],
+                  html: "<strong>" + item.point_count + "</strong> gyms",
+                }),
+              ),
+            );
+            marker.addTo(markers);
+          } else {
+            const g = item.gym;
+            const marker = L.marker([lat, lng]).on("click", () =>
+              props.pick(g.id),
+            );
+            const tip = document.createElement("span");
+            marker.bindTooltip(tip);
+            createEffect(() => {
+              const r = g.series[props.hour ?? g.series.length - 1];
+              const selected = props.picked.id === g.id;
+              const size = Math.min(52, 32 + (r?.count ?? 0) * 0.25);
+              const colour =
+                r?.percentage == null
+                  ? "unknown"
+                  : getCrowdLevelMeta(r.percentage).label.toLowerCase();
+              tip.textContent =
+                g.name + " · " + (r ? r.count + " members" : "No reading");
+              marker.setZIndexOffset(selected ? 1000 : 0).setIcon(
+                L.divIcon({
+                  className:
+                    "gym-pin " + colour + (selected ? " selected" : ""),
+                  iconSize: [size, size],
+                  html: String(r?.count ?? "—"),
+                }),
+              );
+              marker.getElement()?.setAttribute("aria-label", tip.textContent);
+            });
+            marker.addTo(markers);
+          }
+        }
+      });
+    });
+    onCleanup(() => {
+      observer.disconnect();
+      map.remove();
+    });
+  });
+  return (
+    <div class="night-map" role="group" aria-label="Australian gym locations">
+      <div ref={node} class="aus-map absolute inset-0 size-full" />
+      {missing() && (
+        <div class="tile-status" role="status">
+          Some streets could not load. Gym pins are still available.
+        </div>
+      )}
+      <div class="map-tools">
+        <button
+          aria-label="Zoom in"
+          disabled={zoom() >= 18}
+          onClick={() => map.zoomIn()}
+        >
+          <Plus size={18} />
+        </button>
+        <button
+          aria-label="Zoom out"
+          disabled={zoom() <= 3}
+          onClick={() => map.zoomOut()}
+        >
+          <Minus size={18} />
+        </button>
+        <button aria-label="Reset map view" onClick={fit}>
+          <LocateFixed size={18} />
+        </button>
+      </div>
+    </div>
+  );
+}

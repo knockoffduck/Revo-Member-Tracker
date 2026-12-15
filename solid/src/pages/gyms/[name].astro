@@ -1,0 +1,86 @@
+---
+import Page from "../../layouts/Page.astro";
+import { snapshot, detail } from "../../lib/data";
+import { location } from "../../lib/replay-map";
+import { calculateDistance } from "../../lib/postcodeData";
+import { revoSlug, movedTo } from "../../lib/revo-location";
+import floorPlans from "../../lib/floor-plans.json";
+import Detail from "../../components/Detail";
+import GymInfoCard from "../../components/GymInfoCard";
+import Nearby from "../../components/Nearby";
+import { buildWeekOutlook } from "../../components/WeekPlanner";
+import { estimatedCapacity } from "../../components/best-time";
+import dayjs from "dayjs";
+const moved = movedTo(Astro.params.name || "");
+if (moved) return Astro.redirect("/gyms/" + encodeURIComponent(moved), 301);
+const s = await snapshot();
+const gym = s.data.find((g) => g.gymName === Astro.params.name);
+if (!gym) return new Response("Gym not found", { status: 404 });
+const today = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: gym.timezone,
+}).format(s.fetchedAt);
+const { rows, trends } = await detail(gym.gymId, today);
+const upcoming = Array.from({ length: 7 }, (_, i) => {
+  const d = dayjs(today).add(i, "day");
+  return {
+    dow: d.day(),
+    date: d.format("YYYY-MM-DD"),
+    dayLabel: d.format("ddd"),
+    dateLabel: d.format("MMM D"),
+  };
+});
+const week = buildWeekOutlook({
+  trends,
+  capacity: estimatedCapacity(gym.areaSize),
+  upcoming,
+  todayDate: today,
+});
+const plan = (floorPlans as Record<string, string>)[revoSlug(gym.gymName)];
+const centre = location(gym);
+const nearby = centre
+  ? s.data
+      .flatMap((g) => {
+        const point = location(g);
+        if (!point || g.gymId === gym.gymId || g.percentage == null) return [];
+        const distance = calculateDistance(
+          centre.lat,
+          centre.lng,
+          point.lat,
+          point.lng,
+        );
+        return distance > 10
+          ? []
+          : [
+              {
+                gymName: g.gymName,
+                distanceKm: Math.round(distance * 10) / 10,
+                percentage: g.percentage,
+              },
+            ];
+      })
+      .sort(
+        (a, b) => a.percentage - b.percentage || a.distanceKm - b.distanceKm,
+      )
+      .slice(0, 5)
+  : [];
+---
+
+<Page title={gym.gymName + " live member count"}>
+  <div class="mx-auto w-full max-w-6xl px-4 pb-6 sm:px-8 sm:pb-9">
+    <Detail
+      client:load
+      gym={gym}
+      today={today}
+      now={s.fetchedAt}
+      rows={rows}
+      trends={trends}
+      week={week}
+      freshness={s.freshness}
+      floorPlan={plan ? "/plans/" + revoSlug(gym.gymName) : undefined}
+    />
+    <Nearby nearbyGyms={nearby} />
+    <div class="mt-4">
+      <GymInfoCard gymName={gym.gymName} details={gym} />
+    </div>
+  </div>
+</Page>

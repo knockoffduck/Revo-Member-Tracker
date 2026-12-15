@@ -294,7 +294,10 @@ function shouldRedirectToHttps(request: NextRequest) {
 	}
 
 	const proto = request.headers.get("x-forwarded-proto");
-	const hostname = request.nextUrl.hostname;
+	// The standalone listener can be bound to 0.0.0.0 behind the local gateway.
+	const hostname = process.env.BETTER_AUTH_URL
+		? new URL(process.env.BETTER_AUTH_URL).hostname
+		: request.nextUrl.hostname;
 	const isLocalhost =
 		hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
 
@@ -305,7 +308,9 @@ function shouldRedirectToHttps(request: NextRequest) {
 export function proxy(request: NextRequest) {
 	// HTTPS redirect
 	if (shouldRedirectToHttps(request)) {
-		const secureUrl = request.nextUrl.clone();
+		const secureUrl = new URL(process.env.BETTER_AUTH_URL || request.nextUrl.origin);
+		secureUrl.pathname = request.nextUrl.pathname;
+		secureUrl.search = request.nextUrl.search;
 		secureUrl.protocol = "https:";
 		return NextResponse.redirect(secureUrl, 301);
 	}

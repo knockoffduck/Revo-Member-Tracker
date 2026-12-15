@@ -6,14 +6,13 @@ import { account, session, user, verification } from "@/app/db/schema";
 
 export const auth = betterAuth({
 	database: drizzleAdapter(db, {
-		provider: "mysql",
+		provider: "pg",
 		schema: {
 			user,
 			session,
 			account,
 			verification,
 		},
-		// or "mysql", "sqlite"
 	}),
 	emailAndPassword: {
 		enabled: true,
@@ -24,6 +23,8 @@ export const auth = betterAuth({
 	user: {
 		additionalFields: {
 			isAdmin: {
+                input: false,
+                defaultValue: false,
 				type: "boolean",
 			},
 		},

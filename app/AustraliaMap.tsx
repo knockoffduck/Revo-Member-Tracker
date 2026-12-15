@@ -168,7 +168,7 @@ function StreetTiles() {
   return (
     <>
       <TileLayer
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        url="/tiles/{z}/{x}/{y}.png"
         noWrap
         attribution='<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>'
         eventHandlers={{

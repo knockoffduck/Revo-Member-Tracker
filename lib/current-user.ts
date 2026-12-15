@@ -29,7 +29,7 @@ function normalizePreferences(value: unknown): string[] {
 }
 
 /**
- * Reads a user's gym preferences directly from the MySQL `user` table.
+ * Reads a user's gym preferences directly from the PostgreSQL `user` table.
  */
 export async function getGymPreferencesForUser(userId: string): Promise<string[]> {
 	const rows = await db
@@ -41,8 +41,8 @@ export async function getGymPreferencesForUser(userId: string): Promise<string[]
 
 /**
  * Drop-in replacement for the old PocketBase `getCurrentUser()`, backed by
- * Better Auth (session) + MySQL (gym preferences) so user accounts, logins and
- * passwords remain in MySQL while app data lives in PocketBase.
+ * Better Auth (session) + PostgreSQL (gym preferences) so user accounts, logins and
+ * passwords remain in PostgreSQL while app data lives in PocketBase.
  */
 export const getCurrentUser = cache(async function getCurrentUser(): Promise<SessionUser | null> {
 	const session = await getSession();

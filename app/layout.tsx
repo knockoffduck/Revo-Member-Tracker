@@ -6,7 +6,7 @@ import "./replay.css";
 import "./map.css";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
-import Script from "next/script"; // 1. Import the Script component
+
 import DeferredToaster from "./components/DeferredToaster";
 import JsonLd from "./components/JsonLd";
 import ServiceWorkerRegistrar from "./components/ServiceWorkerRegistrar";
@@ -137,20 +137,6 @@ export default function RootLayout({
           <DeferredToaster />
         </ThemeProvider>
 
-        {/* --- Google Analytics Section --- */}
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-K1LEB4FNGE"
-          strategy="afterInteractive"
-        />
-        <Script id="google-analytics" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-
-            gtag('config', 'G-K1LEB4FNGE');
-          `}
-        </Script>
       </body>
     </html>
   );

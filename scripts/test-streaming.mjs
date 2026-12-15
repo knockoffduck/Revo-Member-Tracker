@@ -38,7 +38,7 @@ const port = 30000 + Math.floor(Math.random() * 20000);
 const base = "http://" + host + ":" + port;
 const child = spawn(process.execPath, [".next/standalone/server.js"], {
   env: { PATH: process.env.PATH, HOSTNAME: host, PORT: String(port), TRACKER_API_URL: upstream,
-    POCKETBASE_URL: upstream, DATABASE_URL: "mysql://build:build@127.0.0.1:1/build",
+    POCKETBASE_URL: upstream, DATABASE_URL: "postgresql://build:build@127.0.0.1:1/build",
     BETTER_AUTH_SECRET: "local-test-only-long-secret-never-deploy", BETTER_AUTH_URL: base },
   stdio: ["ignore", "pipe", "inherit"],
 });

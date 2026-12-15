@@ -56,3 +56,6 @@ trends_output.json
 *.md
 Dockerfile
 docker-compose*.yml
+solid/
+.env.*
+tiles/

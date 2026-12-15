@@ -10,15 +10,15 @@ const cspDirectives = [
 	"frame-ancestors 'none'",
 	"form-action 'self'",
 	"object-src 'none'",
-	`script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com${__impeccableLiveDev}`,
+	`script-src 'self' 'unsafe-inline'${__impeccableLiveDev}`,
 	"style-src 'self' 'unsafe-inline'",
 	"img-src 'self' data: blob: https:",
 	"font-src 'self' data: https:",
-	`connect-src 'self' https://pb.dvcklab.work http://localhost:3001 https://revotrackerapi.dvcklab.com https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com${__impeccableLiveDev}`,
+	`connect-src 'self'${__impeccableLiveDev}`,
 	"frame-src 'none'",
 ];
 
-if (isProduction) {
+if (isProduction && !process.env.NEXT_PUBLIC_BASE_URL?.startsWith("http://localhost:")) {
 	cspDirectives.push("upgrade-insecure-requests");
 }
 
@@ -34,7 +34,7 @@ const securityHeaders = [
 	{ key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
 
-if (isProduction) {
+if (isProduction && !process.env.NEXT_PUBLIC_BASE_URL?.startsWith("http://localhost:")) {
 	securityHeaders.push({
 		key: "Strict-Transport-Security",
 		value: "max-age=31536000; includeSubDomains; preload",

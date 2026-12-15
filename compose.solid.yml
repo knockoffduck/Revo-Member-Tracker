@@ -1,0 +1,89 @@
+name: revo-solid
+x-db: &db postgresql://revo:${PG_PASSWORD:?Use a random hexadecimal password}@postgres:5432/revo
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+x-source: &source
+  extra_hosts:
+    - host.docker.internal:host-gateway
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: revo
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+    volumes:
+      - pg:/var/lib/postgresql
+      - ./scripts/auth-postgres.sql:/docker-entrypoint-initdb.d/01-auth.sql:ro
+      - ../api/migration/schema.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "revo"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  data:
+    image: revo-solid-data
+    <<: *service
+    build:
+      context: ../api
+      dockerfile: migration/Dockerfile
+    environment:
+      REVO_PG: *db
+      NODE_ENV: production
+      BIND_HOST: 0.0.0.0
+  sync:
+    profiles: [ingest]
+    <<: [*service, *source]
+    image: revo-solid-data
+    command: ["bun","migration/sync.ts","watch"]
+    environment:
+      REVO_PG: *db
+      SOURCE_API: ${SOURCE_API:-http://host.docker.internal:3001}
+      SOURCE_PB: ${SOURCE_PB:-http://host.docker.internal:8090}
+  accounts:
+    <<: [*service, *source]
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_BASE_URL: ${ORIGIN:-http://localhost:4120}
+        NEXT_PUBLIC_POCKETBASE_URL: /pb
+    environment:
+      DATABASE_URL: *db
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set an independent random secret}
+      BETTER_AUTH_URL: ${ORIGIN:-http://localhost:4120}
+      DATA_API: http://data:4111
+      TRACKER_API_URL: ${SOURCE_API:-http://host.docker.internal:3001}
+      POCKETBASE_URL: ${SOURCE_PB:-http://host.docker.internal:8090}
+      POCKETBASE_ADMIN_EMAIL: ${POCKETBASE_ADMIN_EMAIL:-}
+      POCKETBASE_ADMIN_PASSWORD: ${POCKETBASE_ADMIN_PASSWORD:-}
+      ADMIN_API_URLS: ${SOURCE_API:-http://host.docker.internal:3001}
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+  web:
+    build:
+      context: .
+      dockerfile: solid/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATA_API: http://data:4111
+      LOCAL_TILES: ${LOCAL_TILES:-false}
+      ACCOUNT_API: http://accounts:3000
+    volumes:
+      - plans:/app/solid/.plans
+  gateway:
+    image: caddy:2
+    environment:
+      SCHEME: ${SCHEME:-http}
+    restart: unless-stopped
+    ports: ["127.0.0.1:4120:8080"]
+    volumes:
+      - ./solid/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${TILE_DIR:-./tiles}:/srv/tiles:ro
+    depends_on: [web, data, accounts]
+volumes:
+  pg:
+  plans:
