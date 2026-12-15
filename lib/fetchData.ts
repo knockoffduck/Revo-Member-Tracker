@@ -1,3 +1,4 @@
+import { movedTo } from "./revo-location";
 import { readingAge } from "./freshness";
 import { hoursFor } from "./replay-history";
 import { sortGyms } from "./sortGyms";
@@ -205,13 +206,15 @@ const fetchSnapshotFromPocketBase = async (): Promise<Snapshot> => {
             batch: 200,
         });
         for (const record of metaRecords) {
+            if (movedTo(String(record.name ?? ""))) continue;
             gymMetaMap.set(record.id, mapGymMeta(record));
         }
     }
 
     const data: Gym[] = latestRecords
         .filter((record) => gymMetaMap.has(String(record.gym_id)))
-        .map((record) => mapGym(record, gymMetaMap.get(String(record.gym_id))!));
+        .map((record) => mapGym(record, gymMetaMap.get(String(record.gym_id))!))
+        .filter((gym) => !movedTo(gym.gymName));
 
     if (!data.length) throw new Error("Snapshot has no active gyms");
     return { timestamp: latestTimestamp, data };
@@ -692,7 +695,7 @@ export const getCachedNearbyGyms = async (
 ): Promise<NearbyGym[]> => {
     const cachedFetcher = unstable_cache(
         async () => getNearbyGyms(gymName, radiusKm, maxResults),
-        [`nearby-gyms:${gymName}:${radiusKm}:${maxResults}`],
+        [`nearby-gyms:v2:${gymName}:${radiusKm}:${maxResults}`],
         { revalidate: 60 },
     );
 

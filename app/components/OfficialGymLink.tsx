@@ -1,10 +1,10 @@
-import { revoSlug } from "@/lib/revo-location";
+import { movedTo, revoSlug } from "@/lib/revo-location";
 import { ExternalLink } from "lucide-react";
 
 export default function OfficialGymLink({ gymName }: { gymName: string }) {
   // Revo lists only the current Cockburn site, at a different address.
-  const original = gymName === "Cockburn (Original)";
-  const location = original ? "Cockburn" : gymName;
+  const original = movedTo(gymName);
+  const location = original ?? gymName;
   const slug = revoSlug(location);
 
   return (

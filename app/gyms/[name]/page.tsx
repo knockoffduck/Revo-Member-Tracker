@@ -4,7 +4,9 @@ import { GymDayProvider } from "@/app/components/GymDay";
 import GymDaySwitcher from "@/app/components/GymDaySwitcher";
 import GymFloorPlan from "@/app/components/GymFloorPlan";
 import floorPlans from "@/lib/floor-plans.json";
-import { revoSlug } from "@/lib/revo-location";
+import Link from "next/link";
+import { movedTo, revoSlug } from "@/lib/revo-location";
+import { GymArchive } from "@/app/components/GymDayContent";
 import GymContent from "@/app/components/GymContent";
 import GymContentSkeleton from "@/app/components/GymContentSkeleton";
 import { getDataFreshness, getGymMeta, resolveGymDate } from "@/lib/fetchData";
@@ -17,6 +19,14 @@ type PageProps = {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const gymName = decodeURIComponent((await params).name);
+
+  const current = movedTo(gymName);
+  if (current) {
+    return {
+      title: `${gymName} attendance history`,
+      description: `This location has moved. Visit ${current} for live counts and directions.`,
+    };
+  }
 
   try {
     const gym = await getGymMeta(gymName);
@@ -41,6 +51,23 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function page({ params }: PageProps) {
   const gymName = decodeURIComponent((await params).name);
+  const current = movedTo(gymName);
+  if (current) {
+    const timezone = "Australia/Perth";
+    const { today } = resolveGymDate(timezone);
+    return (
+      <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-5 sm:px-8">
+        <p className="rounded-lg border bg-muted p-4 font-medium">
+          Moved · <Link className="underline underline-offset-4" href={`/gyms/${current}`}>View current {current}</Link>
+        </p>
+        <h1 className="text-3xl font-semibold tracking-tight">{gymName} attendance history</h1>
+        <GymDayProvider key={gymName + today} today={today}>
+          <GymArchive gymName={gymName} today={today} />
+        </GymDayProvider>
+      </div>
+    );
+  }
+
   const [freshness, gymMeta] = await Promise.all([
     getDataFreshness(),
     getGymMeta(gymName),

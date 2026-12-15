@@ -35,9 +35,7 @@ type Props = {
   children: ReactNode;
 };
 
-export default function GymDayContent(props: Props) {
-  const { selectedDate } = useGymDay();
-  const { gymName, today, todayData } = props;
+function useHistory(gymName: string, today: string, selectedDate: string) {
   const [history, setHistory] = useState<{ date: string; data: Gym[] | null }>();
 
   useEffect(() => {
@@ -56,6 +54,56 @@ export default function GymDayContent(props: Props) {
     return () => controller.abort();
   }, [gymName, selectedDate, today]);
 
+  return history;
+}
+
+function chartData(data: Gym[]) {
+  return data.map((item: Gym) => {
+    // Convert the database UTC time to the Gym's wall time, then fake UTC
+    // so the Chart (which renders in UTC) displays correct wall clock time.
+    const gymWallTime = dayjs(item.created).tz(item.timezone);
+    const fakeUtcString = gymWallTime.format("YYYY-MM-DDTHH:mm:ss") + "Z";
+    return { ...item, created: fakeUtcString };
+  });
+}
+
+export function GymArchive({ gymName, today }: Pick<Props, "gymName" | "today">) {
+  const { selectedDate, selectDate } = useGymDay();
+  const yesterday = dayjs(today).subtract(1, "day").format("YYYY-MM-DD");
+  const history = useHistory(gymName, today, selectedDate);
+  const hasDate = selectedDate < today;
+  return (
+    <>
+      <label className="flex flex-wrap items-center gap-3">
+        View a past date
+        <input
+          type="date"
+          className="min-h-11 rounded-lg border bg-background px-3"
+          max={yesterday}
+          value={hasDate ? selectedDate : ""}
+          onChange={(event) => selectDate(event.target.validity.valid && event.target.value ? event.target.value : today)}
+        />
+      </label>
+      {hasDate && (history?.date !== selectedDate ? (
+        <p role="status">Loading readings…</p>
+      ) : history.data ? (
+        <DeferredGymChart
+          data={chartData(history.data)}
+          description={dayjs(selectedDate).format("D MMMM YYYY")}
+          emptyMessage="No readings recorded for this date."
+          live={false}
+        />
+      ) : (
+        <p role="alert">Could not load readings for this day.</p>
+      ))}
+    </>
+  );
+}
+
+export default function GymDayContent(props: Props) {
+  const { selectedDate } = useGymDay();
+  const { gymName, today, todayData } = props;
+  const history = useHistory(gymName, today, selectedDate);
   if (selectedDate < today && history?.date !== selectedDate) {
     return <GymContentSkeleton />;
   }
@@ -147,14 +195,6 @@ function DayView({
     };
   }
 
-  const localisedData = data.map((item: Gym) => {
-    // Convert the database UTC time to the Gym's wall time, then fake UTC
-    // so the Chart (which renders in UTC) displays correct wall clock time.
-    const gymWallTime = dayjs(item.created).tz(item.timezone);
-    const fakeUtcString = gymWallTime.format("YYYY-MM-DDTHH:mm:ss") + "Z";
-    return { ...item, created: fakeUtcString };
-  });
-
   const selectedDayLabel = dayjs(`${selectedDateStr}T00:00:00`).format("MMM D");
   const chartDescription = isToday
     ? `Today compared with a typical ${weekdayName}`
@@ -195,7 +235,7 @@ function DayView({
         </BestTimeVerdict>
 
         <DeferredGymChart
-          data={localisedData}
+          data={chartData(data)}
           trendData={trendData}
           description={chartDescription}
           emptyMessage={
