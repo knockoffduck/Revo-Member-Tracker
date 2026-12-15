@@ -43,6 +43,7 @@ if (isProduction) {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+	allowedDevOrigins: process.env.REVO_DEV_ORIGINS?.split(",").map(host => host.trim()).filter(Boolean) ?? [],
 	output: "standalone",
 	distDir: ".next",
 	poweredByHeader: false,
