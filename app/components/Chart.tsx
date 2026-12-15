@@ -1,41 +1,12 @@
 "use client";
 
 import * as React from "react";
-import {
-  Area,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ReferenceArea,
-  ReferenceDot,
-  ReferenceLine,
-  XAxis,
-  YAxis,
-} from "recharts";
-
-import {
-  ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
-
+import { area, curveMonotoneX, line } from "d3-shape";
 import type { ChartReading } from "@/lib/chart-readings";
 import { TrendSlot } from "@/lib/fetchData";
 
 const SLOT_MINUTES = 15;
 const SLOTS_PER_DAY = (24 * 60) / SLOT_MINUTES;
-
-const chartConfig = {
-  count: {
-    label: "Current",
-    color: "hsl(var(--chart-2))",
-  },
-  average: {
-    label: "Average",
-    color: "hsl(var(--muted-foreground))",
-  },
-} satisfies ChartConfig;
 
 type Point = {
   key: string;
@@ -110,8 +81,7 @@ function buildTimeline(currentData: ChartReading[], trendData: TrendSlot[] = [])
     trendBySlot.set(slot.time, slot.average);
   }
 
-  const base = new Date();
-  base.setHours(0, 0, 0, 0);
+  const base = new Date(0);
 
   const timeline: Point[] = [];
   for (let index = 0; index < SLOTS_PER_DAY; index += 1) {
@@ -133,13 +103,11 @@ function buildTimeline(currentData: ChartReading[], trendData: TrendSlot[] = [])
   return timeline;
 }
 
-function formatTimeLabel(value: string, withMinutes = false) {
-  return new Date(value).toLocaleTimeString("en-AU", {
-    hour: "numeric",
-    ...(withMinutes ? { minute: "2-digit" } : {}),
-    hour12: true,
-    timeZone: "UTC",
-  });
+const timeFormat = new Intl.DateTimeFormat("en-AU", {
+  hour: "numeric", minute: "2-digit", hour12: true, timeZone: "UTC",
+});
+function formatTimeLabel(value: string) {
+  return timeFormat.format(new Date(value));
 }
 
 /** Axis labels stay compact: 12am, 6am, 12pm, 6pm. */
@@ -149,19 +117,128 @@ function formatHourLabel(value: string) {
   return `${display}${hour < 12 ? "am" : "pm"}`;
 }
 
-/** Six hour labels on a phone, eight once the card is wide enough. */
-function useIsWide() {
-  const [isWide, setIsWide] = React.useState(false);
+const currentColor = "hsl(var(--chart-2))";
+const averageColor = "hsl(var(--muted-foreground))";
+const border = "hsl(var(--border))";
+const tickColor = "rgb(102, 102, 102)";
+const tickFormat = new Intl.NumberFormat("en-AU");
 
+function ActivityPlot({ points, scale, now, quiet }: {
+  points: Point[];
+  scale: ReturnType<typeof buildScale>;
+  now: number;
+  quiet: { x1: string; x2: string } | null;
+}) {
+  const id = React.useId();
+  const plot = React.useRef<HTMLDivElement>(null);
+  const [size, setSize] = React.useState<{ width: number; height: number }>();
+  const [cursor, setCursor] = React.useState<{ index: number; y: number } | null>(null);
+  const { width, height } = size ?? { width: 274, height: 180 };
   React.useEffect(() => {
-    const query = window.matchMedia("(min-width: 640px)");
-    const update = () => setIsWide(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width && height) setSize({ width: Math.round(width), height: Math.round(height) });
+    });
+    observer.observe(plot.current!);
+    return () => observer.disconnect();
   }, []);
 
-  return isWide;
+  // Render the initial curves in a scalable viewBox. After layout use exact
+  // pixel coordinates for the strokes, dots and pointer hit testing.
+  const paths = React.useMemo(() => {
+    const coords = points.map((p, i) => ({
+      x: 42 + i * width / (points.length - 1),
+      y: p.count == null ? null : 16 + height * (1 - p.count / scale.max),
+      average: p.average == null ? null : 16 + height * (1 - p.average / scale.max),
+    }));
+    type Coord = typeof coords[number];
+    const actual = (p: Coord) => p.y != null;
+    const trend = coords.filter(p => p.average != null);
+    return {
+      coords,
+      line: line<Coord>().defined(actual).x(p => p.x).y(p => p.y!).curve(curveMonotoneX)(coords),
+      fill: area<Coord>().defined(actual).x(p => p.x).y0(height + 16).y1(p => p.y!).curve(curveMonotoneX)(coords),
+      trend: line<Coord>().x(p => p.x).y(p => p.average!).curve(curveMonotoneX)(trend),
+    };
+  }, [points, width, height, scale.max]);
+
+  const x = (index: number) => index * 100 / (points.length - 1) + "%";
+  const y = (value: number) => (1 - value / scale.max) * 100 + "%";
+  const start = quiet ? points.findIndex(p => p.at === quiet.x1) : -1;
+  const end = quiet ? points.findIndex(p => p.at === quiet.x2) : -1;
+  const point = cursor && points[cursor.index];
+  const activeX = cursor ? paths.coords[cursor.index].x - 42 : 0;
+  const labels = (step: number) => points.map((p, i) => i % step === 0 && (
+    <text key={i} x={x(i)} y="100%" dy="0.71em" transform="translate(0 16)" textAnchor="middle">{formatHourLabel(p.at)}</text>
+  ));
+
+  function track(event: React.PointerEvent<SVGSVGElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const index = Math.round((event.clientX - rect.left) / rect.width * (points.length - 1));
+    if (index >= 0 && index < points.length) setCursor({ index, y: event.clientY - rect.top });
+  }
+
+  return (
+    <div className="relative h-[230px] w-full text-xs sm:h-[260px]">
+      <div ref={plot} className="absolute bottom-[34px] left-[42px] right-4 top-4">
+        <svg style={size} className="block size-full overflow-visible focus-visible:outline-ring" role="application"
+          aria-label="Member activity by time" aria-describedby="revo-chart-summary" tabIndex={0}
+          onPointerMove={track} onPointerDown={track}
+          onPointerLeave={e => { if (e.pointerType !== "touch") setCursor(null); }}
+          onBlur={() => setCursor(null)}
+          onFocus={e => { if (e.target.matches(":focus-visible")) setCursor({ index: 0, y: height / 2 }); }}
+          onKeyDown={event => {
+            if (event.key === "Escape") setCursor(null);
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            const index = (cursor?.index ?? 0) + (event.key === "ArrowRight" ? 1 : -1);
+            setCursor({ index: Math.max(0, Math.min(points.length - 1, index)), y: height / 2 });
+          }}>
+          <defs>
+            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={currentColor} stopOpacity={0.55} />
+              <stop offset="60%" stopColor={currentColor} stopOpacity={0.22} />
+              <stop offset="100%" stopColor={currentColor} stopOpacity={0.04} />
+            </linearGradient>
+          </defs>
+          {scale.ticks.map(t => <g key={t}>
+            <line x2="100%" y1={y(t)} y2={y(t)} stroke={border} strokeOpacity={0.4} strokeDasharray="2 6" />
+            <text x="-14" y={y(t)} dy="0.355em" fill={tickColor} textAnchor="end">{tickFormat.format(t)}</text>
+          </g>)}
+          <g fill={tickColor} className="sm:hidden">{labels(16)}</g>
+          <g fill={tickColor} className="hidden sm:block">{labels(12)}</g>
+          {start >= 0 && end > start && <rect x={x(start)} width={x(end - start)} height="100%" fill={currentColor} fillOpacity={0.14} />}
+          <svg width="100%" height="100%" viewBox={`42 16 ${width} ${height}`} preserveAspectRatio="none" overflow="visible">
+            {paths.fill && <path d={paths.fill} fill={`url(#${id})`} fillOpacity={0.6} />}
+            {paths.line && <path d={paths.line} fill="none" stroke={currentColor} strokeWidth={2.5}
+              strokeLinecap="round" strokeLinejoin="round" vectorEffect={size ? undefined : "non-scaling-stroke"} data-activity-curve="" />}
+            {now >= 0 && <line x1={paths.coords[now].x} x2={paths.coords[now].x} y1={height + 16} y2={16} stroke={border} strokeDasharray="3 5" strokeOpacity={0.6} />}
+            {paths.trend && <path d={paths.trend} stroke={averageColor} strokeOpacity={0.7} strokeWidth={1.75}
+              fill="none" strokeDasharray="3 5" vectorEffect={size ? undefined : "non-scaling-stroke"} />}
+          </svg>
+          {now >= 0 && <circle cx={x(now)} cy={y(points[now].count!)} r="4" fill={currentColor} stroke="hsl(var(--background))" strokeWidth="2" />}
+          {cursor && point && <g pointerEvents="none">
+            <line x1={activeX} x2={activeX} y2="100%" stroke={border} strokeDasharray="3 4" />
+            {point.average != null && <circle cx={activeX} cy={y(point.average)} r="3" fill={averageColor} />}
+            {point.count != null && <circle cx={activeX} cy={y(point.count)} r="4" fill={currentColor} stroke="hsl(var(--background))" strokeWidth="2" />}
+          </g>}
+        </svg>
+        {cursor && point && (point.average != null || point.count != null) && (
+          <div role="status" className="pointer-events-none absolute z-10 grid min-w-[8rem] gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl"
+            style={{ left: activeX + 138 <= width ? activeX + 10 : Math.max(0, activeX - 138), top: cursor.y + 86 <= height ? cursor.y + 10 : Math.max(0, cursor.y - 86) }}>
+            <div className="font-medium">{formatTimeLabel(point.at)}</div>
+            {(["average", "count"] as const).map(key => point[key] != null && (
+              <div key={key} className="flex items-stretch gap-2">
+                <span className="w-1 rounded-[2px]" style={{ background: key === "count" ? currentColor : averageColor }} />
+                <span className="flex-1 text-muted-foreground">{key === "count" ? "Current" : "Average"}</span>
+                <span className="font-mono font-medium tabular-nums">{point[key].toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 type ChartProps = {
@@ -202,15 +279,6 @@ export default function Chart({
     [chartData],
   );
 
-  const isWide = useIsWide();
-
-  const xTicks = React.useMemo(() => {
-    const hours = isWide ? [0, 3, 6, 9, 12, 15, 18, 21] : [0, 4, 8, 12, 16, 20];
-    return hours
-      .map((hour) => chartData[(hour * 60) / SLOT_MINUTES]?.at)
-      .filter(Boolean) as string[];
-  }, [chartData, isWide]);
-
   const hasCurrentData = data.length > 0;
   // A future typical day has no readings yet, but the trend curve alone is
   // still worth drawing: dashed average only, nothing claimed as actual.
@@ -245,8 +313,8 @@ export default function Chart({
 
     const counts = recorded.map((point) => point.count as number);
     const peak = Math.max(...counts);
-    const first = formatTimeLabel(recorded[0].at, true);
-    const last = formatTimeLabel(recorded[recorded.length - 1].at, true);
+    const first = formatTimeLabel(recorded[0].at);
+    const last = formatTimeLabel(recorded[recorded.length - 1].at);
 
     return `${description}. ${recorded.length} readings from ${first} to ${last}. Peak ${peak} members. The dashed line is the typical average for this weekday.`;
   }, [chartData, description, trendData.length]);
@@ -273,7 +341,7 @@ export default function Chart({
                     .filter((point) => point.count != null)
                     .map((point) => (
                       <tr key={point.key}>
-                        <th scope="row">{formatTimeLabel(point.at, true)}</th>
+                        <th scope="row">{formatTimeLabel(point.at)}</th>
                         <td>{point.count}</td>
                         <td>
                           {point.average == null
@@ -286,121 +354,7 @@ export default function Chart({
               </table>
             </figure>
 
-            <ChartContainer
-              aria-describedby="revo-chart-summary"
-              config={chartConfig}
-              className="aspect-auto h-[230px] w-full sm:h-[260px] [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground/70 [&_.recharts-cartesian-axis-tick_text]:text-[11px]"
-            >
-              <ComposedChart
-                accessibilityLayer
-                data={chartData}
-                margin={{ top: 16, left: 4, right: 16, bottom: 4 }}
-              >
-                <defs>
-                  <linearGradient id="revo-count-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--color-count)" stopOpacity={0.55} />
-                    <stop offset="60%" stopColor="var(--color-count)" stopOpacity={0.22} />
-                    <stop offset="100%" stopColor="var(--color-count)" stopOpacity={0.04} />
-                  </linearGradient>
-                </defs>
-
-                <CartesianGrid
-                  vertical={false}
-                  stroke="hsl(var(--border))"
-                  strokeOpacity={0.4}
-                  strokeDasharray="2 6"
-                />
-
-                <XAxis
-                  dataKey="at"
-                  ticks={xTicks}
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={10}
-                  tickFormatter={(value) => formatHourLabel(value)}
-                />
-
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={8}
-                  allowDecimals={false}
-                  width={38}
-                  ticks={scale.ticks}
-                  domain={[0, scale.max]}
-                  tickFormatter={(value) => new Intl.NumberFormat("en-AU").format(value)}
-                />
-
-                <ChartTooltip
-                  cursor={{ stroke: "hsl(var(--border))", strokeWidth: 1, strokeDasharray: "3 4" }}
-                  content={
-                    <ChartTooltipContent
-                      indicator="line"
-                      labelFormatter={(value) => formatTimeLabel(String(value), true)}
-                    />
-                  }
-                />
-
-                {quietArea ? (
-                  <ReferenceArea
-                    x1={quietArea.x1}
-                    x2={quietArea.x2}
-                    fill="hsl(var(--chart-2))"
-                    fillOpacity={0.14}
-                    stroke="none"
-                  />
-                ) : null}
-
-                {/* Everything after the last reading is expectation, not fact. */}
-                {isInProgress && lastRecorded ? (
-                  <ReferenceLine
-                    x={lastRecorded.at}
-                    stroke="hsl(var(--border))"
-                    strokeDasharray="3 5"
-                    strokeOpacity={0.6}
-                  />
-                ) : null}
-
-                <Line
-                  dataKey="average"
-                  type="monotone"
-                  name="Average"
-                  stroke="var(--color-average)"
-                  strokeOpacity={0.7}
-                  strokeWidth={1.75}
-                  strokeDasharray="3 5"
-                  dot={false}
-                  activeDot={{ r: 3, fill: "hsl(var(--muted-foreground))", stroke: "none" }}
-                  connectNulls
-                  isAnimationActive={false}
-                />
-
-                <Area
-                  dataKey="count"
-                  name="Current"
-                  type="monotone"
-                  fill="url(#revo-count-fill)"
-                  stroke="var(--color-count)"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  activeDot={{ r: 4, strokeWidth: 2, stroke: "hsl(var(--background))" }}
-                  connectNulls={false}
-                  isAnimationActive={false}
-                />
-
-                {isInProgress && lastRecorded ? (
-                  <ReferenceDot
-                    x={lastRecorded.at}
-                    y={lastRecorded.count ?? 0}
-                    r={4}
-                    fill="var(--color-count)"
-                    stroke="hsl(var(--background))"
-                    strokeWidth={2}
-                  />
-                ) : null}
-              </ComposedChart>
-            </ChartContainer>
+            <ActivityPlot points={chartData} scale={scale} quiet={quietArea} now={isInProgress ? lastRecordedIndex : -1} />
 
             <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-2">

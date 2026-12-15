@@ -27,3 +27,23 @@ test("reads share in-flight work, retry after failure and evict old dates", asyn
     expect(await cache("expired", 0, load)).toBe(5);
     expect(await get("expired")).toBe(6);
 });
+
+test("a resolved reading is available synchronously until eviction", async () => {
+    const cache = readCache(1);
+    const pending = cache("first", 60000, async () => [0, 1]);
+    expect(cache.peek("first")).toBeUndefined();
+    expect(await pending).toEqual([0, 1]);
+    expect(cache.peek("first")).toEqual([0, 1]);
+    await cache("second", 60000, async () => []);
+    expect(cache.peek("first")).toBeUndefined();
+    expect(cache.peek("second")).toEqual([]);
+});
+
+test("compact trends round trip sparse slots without rounding", async () => {
+    const { packTrends, unpackTrends } = await import("../lib/compact-trends");
+    const days = [{ dayOfWeek: 6, slots: [
+        { time: "00:15", average: 0, sampleCount: 0 },
+        { time: "21:45", average: 17.375, sampleCount: 8 },
+    ] }, { dayOfWeek: 1, slots: [] }];
+    expect(unpackTrends(packTrends(days))).toEqual(days);
+});

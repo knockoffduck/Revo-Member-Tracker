@@ -68,10 +68,8 @@ export default async function page({ params }: PageProps) {
     );
   }
 
-  const [freshness, gymMeta] = await Promise.all([
-    getDataFreshness(),
-    getGymMeta(gymName),
-  ]);
+  const freshness = getDataFreshness();
+  const gymMeta = await getGymMeta(gymName);
 
   const timezone = gymMeta?.timezone || "Australia/Perth";
   const date = resolveGymDate(timezone);
@@ -139,12 +137,19 @@ export default async function page({ params }: PageProps) {
           />
         </header>
 
-        <StaleDataBanner freshness={freshness} className="mx-auto mb-4 w-full max-w-2xl" />
+        <Suspense fallback={null}>
+          <FreshnessBanner freshness={freshness} />
+        </Suspense>
 
         <Suspense fallback={<GymContentSkeleton today />}>
-          <GymContent gymMeta={gymMeta} gymName={gymName} today={date.today} stale={freshness.stale} />
+          <GymContent gymMeta={gymMeta} gymName={gymName} today={date.today} freshness={freshness} />
         </Suspense>
       </GymDayProvider>
     </div>
   );
+}
+
+
+async function FreshnessBanner({ freshness }: { freshness: ReturnType<typeof getDataFreshness> }) {
+  return <StaleDataBanner freshness={await freshness} className="mx-auto mb-4 w-full max-w-2xl" />;
 }

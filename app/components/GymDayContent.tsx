@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { loadHistory } from "./gym-history";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { cachedHistory, loadHistory } from "./gym-history";
 import type { ChartReading } from "@/lib/chart-readings";
 import { useGymDay } from "./GymDay";
 import GymContentSkeleton from "./GymContentSkeleton";
-import type { GymTrend, TrendSlot } from "@/lib/fetchData";
+import { unpackTrends, type CompactTrend } from "@/lib/compact-trends";
+import type { TrendSlot } from "@/lib/fetchData";
 import type { Gym } from "../gyms/_types";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
 import DeferredGymChart from "@/app/components/DeferredGymChart";
 import BestTimeVerdict from "@/app/components/BestTimeVerdict";
-import WeekPlanner, { buildWeekOutlook } from "@/app/components/WeekPlanner";
+import WeekPlanner, { type WeekDayOutlook } from "@/app/components/WeekPlanner";
 import { getTrendInsight } from "@/app/components/gym-detail-utils";
 import {
   estimatedCapacity,
@@ -30,7 +31,8 @@ type Props = {
   timezone: string;
   stale: boolean;
   areaSize: number;
-  trendsAll: GymTrend[];
+  trendsAll: CompactTrend[];
+  weekOutlook: WeekDayOutlook[];
   liveSnapshot: Gym | null;
   snapshotTime: number;
   todayData: ChartReading[];
@@ -50,7 +52,8 @@ function useHistory(gymName: string, today: string, selectedDate: string) {
     return () => { active = false; };
   }, [gymName, selectedDate, today]);
 
-  return history;
+  const cached = selectedDate < today ? cachedHistory(gymName, selectedDate) : undefined;
+  return cached ? { date: selectedDate, data: cached } : history;
 }
 
 export function GymArchive({ gymName, today }: Pick<Props, "gymName" | "today">) {
@@ -99,9 +102,10 @@ export default function GymDayContent(props: Props) {
 }
 
 function DayView({
-  today, timezone, stale, areaSize, trendsAll, liveSnapshot, snapshotTime, children, data,
+  today, timezone, stale, areaSize, trendsAll: packed, weekOutlook, liveSnapshot, snapshotTime, children, data,
 }: Props & { data: ChartReading[] }) {
   const { selectedDate: selectedDateStr, selectDate } = useGymDay();
+  const trendsAll = useMemo(() => unpackTrends(packed), [packed]);
   const selectedDay = dayjs(selectedDateStr);
   const isToday = selectedDateStr === today;
   const isFuture = selectedDateStr > today;
@@ -188,25 +192,6 @@ function DayView({
       ? `Typical ${weekdayName} pattern`
       : `${selectedDayLabel} compared with a typical ${weekdayName}`;
 
-  // Week planner rows: today first, then the next six days.
-  const todayDay = dayjs(`${today}T00:00:00`);
-  const upcoming = Array.from({ length: 7 }, (_, offset) => {
-    const date = todayDay.add(offset, "day");
-    return {
-      dow: date.day(),
-      date: date.format("YYYY-MM-DD"),
-      dayLabel: date.format("ddd"),
-      dateLabel: date.format("MMM D"),
-    };
-  });
-  const weekOutlook = buildWeekOutlook({
-    trends: trendsAll,
-    capacity,
-    upcoming,
-    selectedDate: selectedDateStr,
-    todayDate: today,
-  });
-
   return (
     <div className="flex flex-col w-full gap-4">
       <div className="grid gap-4 lg:grid-cols-[minmax(340px,1fr)_minmax(0,2fr)]">
@@ -239,7 +224,7 @@ function DayView({
         />
 
       </div>
-      <WeekPlanner selectDate={selectDate} outlook={weekOutlook} />
+      <WeekPlanner selectedDate={selectedDateStr} selectDate={selectDate} outlook={weekOutlook} />
     </div>
   );
 }

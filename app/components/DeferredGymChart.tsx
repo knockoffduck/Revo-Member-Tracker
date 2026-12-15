@@ -1,14 +1,9 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { GymChartFrame, GymPlotSkeleton } from "./GymChartFrame";
+import Chart from "./Chart";
+import { GymChartFrame } from "./GymChartFrame";
 import type { ChartReading } from "@/lib/chart-readings";
 import type { TrendSlot } from "@/lib/fetchData";
-
-const Chart = dynamic(() => import("@/app/components/Chart"), {
-  ssr: false,
-  loading: GymPlotSkeleton,
-});
 
 type DeferredGymChartProps = {
   data: ChartReading[];

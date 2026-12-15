@@ -21,3 +21,22 @@ Use a local production build with a representative data source. Set PORT to the 
 - All 288 counts and plotted times matched the original history response. Conditional GET returned 304. Invalid, current and future dates returned 400. Separate checks covered an unavailable snapshot endpoint, missing trends and a partially published replay.
 - Deploy the API and frontend together or API first. Use TRACKER_API_URL for the matching API when using a custom PocketBase. When the prepared snapshot is unavailable the frontend reads PocketBase directly. Public chart responses allow 60 seconds of shared HTTP caching. Server chart entries expire after 30 seconds for live days and five minutes for completed days. Repairs may take several minutes to appear.
 - No CDN settings were changed. Signed-in sessions, admin operations, real upstream writes, trend-rich visual states and production traffic were outside the fixture. Next.js and Recharts remain in use. An Astro prototype and replacement chart renderer have not been verified.
+
+## Gym chart follow-up
+
+Compared the standalone build at d980df3 with the SVG implementation. Both used the same 83-gym local fixture and 35 ms upstream delay, this time with seven days of 96 trend slots. Chromium ran at 390 × 880 with 4× CPU throttling. We alternated builds, used a new browser context for every visit, disabled service workers and blocked external resources. We discarded the first visit to each build and took the median of five more visits per build.
+
+| Measurement | d980df3 | SVG |
+| --- | ---: | ---: |
+| First response byte | 34 ms | 30 ms |
+| First contentful paint | 284 ms | 268 ms |
+| Activity curve inserted in DOM | 1,491 ms | 271 ms |
+| Curve with nonzero width plus two animation frames | 1,523 ms | 723 ms |
+| Longest main-thread task per visit | 266 ms | 196 ms |
+| Decoded JavaScript bytes | 1,205,993 | 764,974 |
+
+DOM insertion can precede paint. The two-frame check approximates when the chart has laid out, including time spent waiting for the main thread. It does not measure when the user sees the chart, which sits below the fold on this phone viewport. JavaScript bytes are decoded resource sizes collected 1.1 seconds after the frame check. The results do not represent network transfer sizes or real-user Web Vitals.
+
+The curve, grid, legend and accessible readings now arrive in the initial HTML. D3 generates monotone paths and React handles keyboard, pointer and touch input. The weekly outlook is calculated on the server, and the client receives compact trend tuples. Live day rows still come from PocketBase on a cache miss.
+
+Twelve full-page screenshots at 390 and 1280 pixels matched in dimensions. Excluding the live header, small chart rendering differences remained, with a maximum difference of 10 on a 0–255 colour channel. Tested today, two past dates, a repeat visit, reset and a future day. Hover, touch, keyboard controls, gym search, anonymous favourites, navigation and replay were exercised separately.

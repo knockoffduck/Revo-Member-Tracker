@@ -1,3 +1,7 @@
+import { buildWeekOutlook } from "./WeekPlanner";
+import { estimatedCapacity } from "./best-time";
+import type { DataFreshness } from "@/lib/fetchData";
+import { packTrends } from "@/lib/compact-trends";
 import { Suspense } from "react";
 import dayjs from "dayjs";
 import { fetchGymTrends, type GymMeta, getGymLiveSnapshot, getChartReadings } from "@/lib/fetchData";
@@ -8,18 +12,36 @@ import NearbyGymsCard from "./NearbyGymsCard";
 import FavoriteButton from "./FavoriteButton";
 
 export default async function GymContent({
-  gymName, today, stale, gymMeta,
+  gymName, today, freshness, gymMeta,
 }: {
   gymMeta: GymMeta | null;
   gymName: string;
   today: string;
-  stale: boolean;
+  freshness: Promise<DataFreshness>;
 }) {
-  const [todayData, trendsAll, liveSnapshot] = await Promise.all([
+  const [todayData, trendsAll, liveSnapshot, { stale }] = await Promise.all([
     getChartReadings(gymName, today, gymMeta),
     gymMeta?.id ? fetchGymTrends(gymMeta.id) : Promise.resolve([]),
     getGymLiveSnapshot(gymName, gymMeta),
+    freshness,
   ]);
+
+  const todayDay = dayjs(`${today}T00:00:00`);
+  const upcoming = Array.from({ length: 7 }, (_, offset) => {
+    const date = todayDay.add(offset, "day");
+    return {
+      dow: date.day(),
+      date: date.format("YYYY-MM-DD"),
+      dayLabel: date.format("ddd"),
+      dateLabel: date.format("MMM D"),
+    };
+  });
+  const weekOutlook = buildWeekOutlook({
+    trends: trendsAll,
+    capacity: estimatedCapacity(gymMeta?.areaSize ?? 0),
+    upcoming,
+    todayDate: today,
+  });
 
   return (
     <div className="flex flex-col w-full gap-4">
@@ -31,7 +53,8 @@ export default async function GymContent({
         stale={stale}
         snapshotTime={dayjs().valueOf()}
         todayData={todayData}
-        trendsAll={trendsAll}
+        trendsAll={packTrends(trendsAll)}
+        weekOutlook={weekOutlook}
         liveSnapshot={liveSnapshot}
       >
         <Suspense fallback={<span className="size-11 shrink-0" />}>

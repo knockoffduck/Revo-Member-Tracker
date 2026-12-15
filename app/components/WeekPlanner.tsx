@@ -15,7 +15,6 @@ export type WeekDayOutlook = {
   /** YYYY-MM-DD in the gym timezone. */
   date: string;
   isToday: boolean;
-  isSelected: boolean;
   quietestLabel: string | null;
   peakLabel: string | null;
   blocks: DayBlock[];
@@ -33,7 +32,6 @@ export function buildWeekOutlook(args: {
   capacity: number;
   /** Upcoming date string for each weekday row, today first. */
   upcoming: Array<{ dow: number; date: string; dayLabel: string; dateLabel: string }>;
-  selectedDate: string;
   todayDate: string;
 }): WeekDayOutlook[] {
   return args.upcoming.map((day) => {
@@ -45,7 +43,6 @@ export function buildWeekOutlook(args: {
       dateLabel: day.dateLabel,
       date: day.date,
       isToday: day.date === args.todayDate,
-      isSelected: day.date === args.selectedDate,
       quietestLabel: quietest ? formatWindowRange(quietest) : null,
       peakLabel: peak ? formatWindowRange(peak) : null,
       blocks: dayBlocks(slots, args.capacity),
@@ -58,9 +55,11 @@ export function buildWeekOutlook(args: {
  * plus the quietest and peak windows in words. Each row selects a day. Falls back to a plain "not enough history" note.
  */
 export default function WeekPlanner({
+  selectedDate,
   selectDate,
   outlook,
 }: {
+  selectedDate: string;
   selectDate: (date: string) => void;
   outlook: WeekDayOutlook[];
 }) {
@@ -90,10 +89,10 @@ export default function WeekPlanner({
                   <button
                     type="button"
                     onClick={() => selectDate(day.date)}
-                    aria-current={day.isSelected ? "date" : undefined}
+                    aria-current={day.date === selectedDate ? "date" : undefined}
                     className={cn(
                       "grid w-full text-left grid-cols-1 gap-1.5 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[3.25rem_repeat(6,1fr)_10rem] sm:items-center",
-                      day.isSelected
+                      day.date === selectedDate
                         ? "border-primary/40 bg-primary/5"
                         : "border-transparent",
                     )}
