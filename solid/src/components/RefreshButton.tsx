@@ -19,7 +19,6 @@ export default function RefreshButton(props: {
     if (busy()) return;
     clearTimeout(timer);
     if (props.reload) {
-      // The directory is server-rendered and has no live subscription.
       location.reload();
       return;
     }

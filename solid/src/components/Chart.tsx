@@ -148,9 +148,11 @@ function ActivityPlot({
   const id = createUniqueId();
   let plot!: HTMLDivElement;
   const [size, setSize] = createSignal<{ width: number; height: number }>();
-  const [cursor, setCursor] = createSignal<{ index: number; y: number } | null>(
-    null,
-  );
+  // Keep coordinates valid while Solid disposes the marker and tooltip.
+  const [cursor, setCursor] = createSignal({ index: 0, y: 0, visible: false });
+  function hideCursor() {
+    setCursor((c) => (c.visible ? { ...c, visible: false } : c));
+  }
 
   onMount(() => {
     const observer = new ResizeObserver(([entry]) => {
@@ -199,8 +201,8 @@ function ActivityPlot({
   const y = (value: number) => (1 - value / scale.max) * 100 + "%";
   const start = quiet ? points.findIndex((p) => p.at === quiet.x1) : -1;
   const end = quiet ? points.findIndex((p) => p.at === quiet.x2) : -1;
-  const point = () => points[cursor()!.index];
-  const activeX = () => paths().coords[cursor()!.index].x - 42;
+  const point = () => points[cursor().index];
+  const activeX = () => paths().coords[cursor().index].x - 42;
   const width = () => size()?.width ?? 274;
   const height = () => size()?.height ?? 180;
   const labels = (step: number) =>
@@ -221,11 +223,21 @@ function ActivityPlot({
 
   function track(event: PointerEvent & { currentTarget: SVGSVGElement }) {
     const rect = event.currentTarget.getBoundingClientRect();
+    if (
+      !rect.width ||
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    ) {
+      hideCursor();
+      return;
+    }
     const index = Math.round(
       ((event.clientX - rect.left) / rect.width) * (points.length - 1),
     );
     if (index >= 0 && index < points.length)
-      setCursor({ index, y: event.clientY - rect.top });
+      setCursor({ visible: true, index, y: event.clientY - rect.top });
   }
 
   return (
@@ -240,20 +252,23 @@ function ActivityPlot({
           onPointerMove={track}
           onPointerDown={track}
           onPointerLeave={(e) => {
-            if (e.pointerType !== "touch") setCursor(null);
+            if (e.pointerType !== "touch") hideCursor();
           }}
-          onBlur={() => setCursor(null)}
+          onPointerCancel={hideCursor}
+          onBlur={hideCursor}
           onFocus={(e) => {
             if (e.target.matches(":focus-visible"))
-              setCursor({ index: 0, y: height() / 2 });
+              setCursor({ visible: true, index: 0, y: height() / 2 });
           }}
           onKeyDown={(event) => {
-            if (event.key === "Escape") setCursor(null);
+            if (event.key === "Escape") hideCursor();
             if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
             event.preventDefault();
             const index =
-              (cursor()?.index ?? 0) + (event.key === "ArrowRight" ? 1 : -1);
+              (cursor().visible ? cursor().index : 0) +
+              (event.key === "ArrowRight" ? 1 : -1);
             setCursor({
+              visible: true,
               index: Math.max(0, Math.min(points.length - 1, index)),
               y: height() / 2,
             });
@@ -365,7 +380,7 @@ function ActivityPlot({
               stroke-width="2"
             />
           )}
-          {cursor() && (
+          {cursor().visible && (
             <g pointer-events="none">
               <line
                 x1={activeX()}
@@ -395,44 +410,45 @@ function ActivityPlot({
             </g>
           )}
         </svg>
-        {cursor() && (point().average != null || point().count != null) && (
-          <div
-            role="status"
-            class="pointer-events-none absolute z-10 grid min-w-[8rem] gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl"
-            style={{
-              left:
-                (activeX() + 138 <= width()
-                  ? activeX() + 10
-                  : Math.max(0, activeX() - 138)) + "px",
-              top:
-                (cursor()!.y + 86 <= height()
-                  ? cursor()!.y + 10
-                  : Math.max(0, cursor()!.y - 86)) + "px",
-            }}
-          >
-            <div class="font-medium">{formatTimeLabel(point().at)}</div>
-            {(["average", "count"] as const).map(
-              (key) =>
-                point()[key] != null && (
-                  <div class="flex items-stretch gap-2">
-                    <span
-                      class="w-1 rounded-[2px]"
-                      style={{
-                        background:
-                          key === "count" ? currentColor : averageColor,
-                      }}
-                    />
-                    <span class="flex-1 text-muted-foreground">
-                      {key === "count" ? "Current" : "Average"}
-                    </span>
-                    <span class="font-mono font-medium tabular-nums">
-                      {point()[key]!.toLocaleString()}
-                    </span>
-                  </div>
-                ),
-            )}
-          </div>
-        )}
+        {cursor().visible &&
+          (point().average != null || point().count != null) && (
+            <div
+              role="status"
+              class="pointer-events-none absolute z-10 grid min-w-[8rem] gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl"
+              style={{
+                left:
+                  (activeX() + 138 <= width()
+                    ? activeX() + 10
+                    : Math.max(0, activeX() - 138)) + "px",
+                top:
+                  (cursor().y + 86 <= height()
+                    ? cursor().y + 10
+                    : Math.max(0, cursor().y - 86)) + "px",
+              }}
+            >
+              <div class="font-medium">{formatTimeLabel(point().at)}</div>
+              {(["average", "count"] as const).map(
+                (key) =>
+                  point()[key] != null && (
+                    <div class="flex items-stretch gap-2">
+                      <span
+                        class="w-1 rounded-[2px]"
+                        style={{
+                          background:
+                            key === "count" ? currentColor : averageColor,
+                        }}
+                      />
+                      <span class="flex-1 text-muted-foreground">
+                        {key === "count" ? "Current" : "Average"}
+                      </span>
+                      <span class="font-mono font-medium tabular-nums">
+                        {point()[key]!.toLocaleString()}
+                      </span>
+                    </div>
+                  ),
+              )}
+            </div>
+          )}
       </div>
     </div>
   );

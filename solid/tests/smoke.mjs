@@ -17,10 +17,45 @@ try {
     const root = "http://127.0.0.1:4120";
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
+    if (width === 1280) {
+      for (const font of ["dm-sans", "space-grotesk"]) {
+        const response = await p.request.get(
+          root + "/replay/" + font + ".woff2",
+        );
+        assert.equal(response.status(), 200);
+        assert.match(response.headers()["cache-control"], /max-age=[1-9]\d+/);
+      }
+      await p.goto(root + "/about");
+      await checkFonts(p);
+    }
     await p.goto(root + "/gyms");
+    await checkFonts(p);
     await p.waitForTimeout(400);
     await p.getByPlaceholder("Find a gym").fill("Belmont");
     await p.waitForFunction(() => document.querySelectorAll("h2").length < 10);
+    if (width === 1280) {
+      const layout = p.getByLabel("Column layout");
+      await layout.selectOption("2");
+      const live = await (await p.request.get(root + "/live.json")).json();
+      const gym = live.data.find((g) => g.gymName === "Belmont");
+      gym.count = 987;
+      await p.route("**/live.json", (route) => route.fulfill({ json: live }), {
+        times: 1,
+      });
+      await p.getByRole("button", { name: "Refresh data" }).click();
+      await p.getByText("987 members", { exact: false }).first().waitFor();
+      assert.equal(await layout.inputValue(), "2");
+      await layout.selectOption("auto");
+      for (const [path, expected] of [
+        ["nosuch/2026-12-01", 404],
+        [gym.gymId + "/2026-02-30", 400],
+      ]) {
+        assert.equal(
+          (await p.request.get(root + "/history/" + path)).status(),
+          expected,
+        );
+      }
+    }
     const fav = p.getByRole("button", {
       name: "Favourite Belmont",
       exact: true,
@@ -30,16 +65,95 @@ try {
       localStorage.gymFavorites?.includes("Belmont"),
     );
     await p.locator('a[href="/gyms/Belmont"]').first().click();
-    await p.locator("svg[role=application]").first().waitFor();
+    const chart = p
+      .locator("astro-island:not([ssr]) svg[role=application]")
+      .first();
+    await chart.scrollIntoViewIfNeeded();
+    const tooltip = p.locator('[role="status"].pointer-events-none');
+    const box = await chart.boundingBox();
+    for (const [x, y] of [
+      [0.5, 1.1],
+      [-0.02, 0.5],
+      [0.5, -0.05],
+      [1.02, 0.5],
+    ]) {
+      await chart.hover({
+        position: { x: box.width * 0.3, y: box.height * 0.4 },
+      });
+      await tooltip.waitFor();
+      await p.mouse.move(box.x + box.width * x, box.y + box.height * y, {
+        steps: 4,
+      });
+      await tooltip.waitFor({ state: "detached" });
+    }
+    await chart.focus();
+    await chart.press("ArrowRight");
+    await tooltip.waitFor();
+    await chart.press("Escape");
+    await tooltip.waitFor({ state: "detached" });
+    assert.deepEqual(errors, []);
     await p
       .getByRole("button", { name: "Remove Belmont from favourites" })
       .click();
     await p.waitForFunction(() => localStorage.gymFavorites === "[]");
     console.log(width, "search, favourites, gym navigation OK");
     await p.locator('button[aria-label^="View "]').first().click();
+    await p.locator("svg[role=application]").first().waitFor();
+    const history = p.waitForResponse((r) => r.url().includes("/history/"));
+    await p.getByRole("button", { name: "Refresh data" }).click();
+    assert.equal((await history).status(), 200);
     await p.getByRole("button", { name: "Today", exact: true }).first().click();
     await p.locator("svg[role=application]").first().waitFor();
-    await p.goto(root + "/");
+    if (width === 1280) {
+      const live = await (await p.request.get(root + "/live.json")).json();
+      const gym = live.data.find((g) => g.gymName === "Belmont");
+      const url = root + "/live.json?gym=" + gym.gymId;
+      const tomorrow = await (await p.request.get(url)).json();
+      const previous = p.locator('button[aria-label^="View "]').first();
+      const oldLabel = await previous.getAttribute("aria-label");
+      tomorrow.now += 86400000;
+      tomorrow.today = new Intl.DateTimeFormat("sv-SE", {
+        timeZone: gym.timezone,
+      }).format(tomorrow.now);
+      await p.route(url, (route) => route.fulfill({ json: tomorrow }));
+      await p.evaluate(() =>
+        document.dispatchEvent(new Event("visibilitychange")),
+      );
+      await p.waitForFunction(
+        (label) =>
+          document
+            .querySelector('button[aria-label^="View "]')
+            ?.getAttribute("aria-label") !== label,
+        oldLabel,
+      );
+      assert.equal(
+        await p.getByRole("button", { name: "Today", exact: true }).count(),
+        0,
+      );
+      await previous.click();
+      await p
+        .getByRole("button", { name: "Today", exact: true })
+        .first()
+        .waitFor();
+      assert.equal(await previous.getAttribute("aria-label"), oldLabel);
+    }
+    // Overview must use Astro even when navigation starts on a Next.js page.
+    await p.goto(root + "/about");
+    await p.locator('nav[aria-label="Tracker"] a[href="/"]').first().click();
+    await p.locator("astro-island:not([ssr]) .map-regions").waitFor();
+    if (await p.locator("body[data-streets]").count()) {
+      const tile = p.waitForResponse(
+        (r) => r.url().endsWith(".pbf") && r.status() === 200,
+      );
+      await p.locator(".map-regions button").filter({ hasText: "WA" }).click();
+      await tile;
+      await p
+        .locator(".leaflet-container canvas.leaflet-tile-loaded")
+        .first()
+        .waitFor();
+      await p.locator(".map-regions button").first().click();
+      await p.locator(".leaflet-container").waitFor({ state: "detached" });
+    }
     const prev = p.getByRole("button", { name: "Previous hour" });
     await p
       .locator("astro-island:not([ssr])")
@@ -59,4 +173,20 @@ try {
   }
 } finally {
   await b.close();
+}
+
+async function checkFonts(page) {
+  for (const font of ["dm-sans", "space-grotesk"]) {
+    const link = page.locator(
+      `link[rel="preload"][as="font"][crossorigin][href="/replay/${font}.woff2"]`,
+    );
+    assert.equal(await link.count(), 1);
+  }
+  await page.evaluate(() => document.fonts.ready);
+  const loaded = await page.evaluate(() =>
+    [...document.fonts]
+      .filter((face) => face.status === "loaded")
+      .map((face) => face.family),
+  );
+  assert.ok(loaded.includes("DM") && loaded.includes("Space"));
 }

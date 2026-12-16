@@ -1,4 +1,4 @@
-import { createSignal, Show } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 import { ChevronLeft, ChevronRight } from "lucide-solid";
 import dayjs from "dayjs";
 import type { Gym } from "../app/gyms/_types";
@@ -8,7 +8,8 @@ import Day from "./Day";
 import DayPlaceholder from "./DayPlaceholder";
 import Stale from "./StaleDataBanner";
 import FloorPlan from "./FloorPlan";
-import type { WeekDayOutlook } from "./WeekPlanner";
+import { buildWeekOutlook } from "./WeekPlanner";
+import { estimatedCapacity } from "./best-time";
 
 type Props = {
   gym: Gym;
@@ -16,7 +17,6 @@ type Props = {
   now: number;
   rows: ChartReading[];
   trends: GymTrend[];
-  week: WeekDayOutlook[];
   freshness: DataFreshness;
   floorPlan?: string;
 };
@@ -33,20 +33,48 @@ export default function Detail(initial: Props) {
   const saved = new Map<string, { expires: number; rows: ChartReading[] }>();
   const day = () => dayjs(date());
   const shift = (delta: number) => day().add(delta, "day").format("YYYY-MM-DD");
-  const last = dayjs(p.today).add(7, "day").format("YYYY-MM-DD");
-  refreshLive<Omit<Props, "week" | "floorPlan">>(
+  const last = () => dayjs(p.today).add(7, "day").format("YYYY-MM-DD");
+  const week = createMemo(() => {
+    const { today, gym, trends } = p;
+    const upcoming = Array.from({ length: 7 }, (_, i) => {
+      const d = dayjs(today).add(i, "day");
+      return {
+        dow: d.day(),
+        date: d.format("YYYY-MM-DD"),
+        dayLabel: d.format("ddd"),
+        dateLabel: d.format("MMM D"),
+      };
+    });
+    return buildWeekOutlook({
+      trends,
+      capacity: estimatedCapacity(gym.areaSize),
+      upcoming,
+      todayDate: today,
+    });
+  });
+  refreshLive<Omit<Props, "floorPlan">>(
     "/live.json?gym=" + encodeURIComponent(p.gym.gymId),
     (data) => {
-      if (data.today !== p.today) {
-        if (date() === p.today) location.reload();
-        return;
-      }
+      const rollover = data.today !== p.today;
+      const followingToday = date() === p.today;
       const changed =
         data.freshness.updatedAt !== p.freshness.updatedAt ||
         data.freshness.stale !== p.freshness.stale;
       update(data);
-      if (changed && date() === p.today)
-        setView({ date: data.today, rows: data.rows });
+      if (rollover && followingToday) void select(data.today);
+      else if (rollover || (changed && date() >= p.today)) void select(date());
+    },
+    () => {
+      const selected = date();
+      if (selected >= p.today) return;
+      const key = ++request;
+      return load(selected).then(
+        (rows) => {
+          if (request === key) setView({ date: selected, rows });
+          return true;
+        },
+        () => false,
+      );
     },
   );
   const fetching = new Map<string, Promise<ChartReading[]>>();
@@ -55,7 +83,7 @@ export default function Detail(initial: Props) {
     if (existing) return existing;
     const task = fetch(
       "/history/" + encodeURIComponent(p.gym.gymId) + "/" + d,
-      { signal: AbortSignal.timeout(10000) },
+      { cache: "no-store", signal: AbortSignal.timeout(8000) },
     )
       .then(async (response) => {
         if (!response.ok) throw Error("Could not load history");
@@ -74,7 +102,7 @@ export default function Detail(initial: Props) {
   }
   let request = 0;
   async function select(d: string) {
-    if (d > last) return;
+    if (d > last()) return;
     const key = ++request;
     setDate(d);
     setFailed(false);
@@ -143,7 +171,7 @@ export default function Detail(initial: Props) {
             )}
             <button
               class={arrow}
-              disabled={date() >= last}
+              disabled={date() >= last()}
               onPointerDown={() => warm(shift(1))}
               onFocus={(event) => {
                 if (event.currentTarget.matches(":focus-visible"))
@@ -184,7 +212,7 @@ export default function Detail(initial: Props) {
             selectedDateStr={v.date}
             data={v.rows}
             trendsAll={p.trends}
-            weekOutlook={p.week}
+            weekOutlook={week()}
             selectDate={select}
             has={has}
             toggle={toggle}

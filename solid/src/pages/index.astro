@@ -21,7 +21,7 @@ if (!all.length) Astro.response.status = 503;
       <a class="ml-auto text-foreground underline" href="/gyms?view=all">
         Browse all gyms
       </a>
-      <RefreshButton client:load />
+      <RefreshButton client:load reload={!all.length} />
     </div>
   </div>
 </Page>

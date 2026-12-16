@@ -294,6 +294,10 @@ function shouldRedirectToHttps(request: NextRequest) {
 	}
 
 	const proto = request.headers.get("x-forwarded-proto");
+	// Allow only the explicitly configured private preview host.
+	const preview = process.env.PRIVATE_PREVIEW_ORIGIN;
+	if (preview && preview === process.env.BETTER_AUTH_URL &&
+		preview === `http://${request.headers.get("host")}`) return false;
 	// The standalone listener can be bound to 0.0.0.0 behind the local gateway.
 	const hostname = process.env.BETTER_AUTH_URL
 		? new URL(process.env.BETTER_AUTH_URL).hostname

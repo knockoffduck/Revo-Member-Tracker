@@ -27,12 +27,17 @@ type Raw = {
   }[];
   hours: Record<string, ReplayPin["series"]>;
 };
+export class DataServiceError extends Error {
+  constructor(readonly status: number) {
+    super("Data service HTTP " + status);
+  }
+}
 async function get<T>(path: string): Promise<T> {
   const r = await fetch(
     (process.env.DATA_API || "http://127.0.0.1:4111") + path,
     { signal: AbortSignal.timeout(6000) },
   );
-  if (!r.ok) throw Error("Data service HTTP " + r.status);
+  if (!r.ok) throw new DataServiceError(r.status);
   return r.json();
 }
 export async function snapshot() {

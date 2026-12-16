@@ -1,0 +1,178 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: revo
+    volumes:
+    - pg:/var/lib/postgresql
+    - /opt/revo-astro-prod/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+      - CMD
+      - pg_isready
+      - -U
+      - revo
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'
+    networks:
+    - database
+    env_file:
+    - path: /opt/revo-astro-prod/postgres.env
+      format: raw
+  data:
+    restart: unless-stopped
+    depends_on: &id001
+      postgres:
+        condition: service_healthy
+    image: oven/bun:1.4.4-alpine
+    environment:
+      NODE_ENV: production
+      BIND_HOST: 0.0.0.0
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'
+    working_dir: /app
+    user: 1000:1000
+    volumes:
+    - /opt/revo-astro-prod/data:/app:ro
+    command:
+    - bun
+    - migration/server.ts
+    networks:
+    - frontend
+    - database
+    env_file:
+    - path: /opt/revo-astro-prod/data.env
+      format: raw
+  sync:
+    restart: unless-stopped
+    depends_on: *id001
+    image: oven/bun:1.4.4-alpine
+    command:
+    - bun
+    - migration/sync.ts
+    - watch
+    environment:
+      NODE_ENV: production
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'
+    working_dir: /app
+    user: 1000:1000
+    volumes:
+    - /opt/revo-astro-prod/data:/app:ro
+    networks:
+    - frontend
+    - database
+    env_file:
+    - path: /opt/revo-astro-prod/sync.env
+      format: raw
+  accounts:
+    restart: unless-stopped
+    depends_on: *id001
+    environment:
+      DATA_API: http://data:4111
+      NODE_ENV: production
+      PORT: '3000'
+      HOSTNAME: 0.0.0.0
+      NEXT_TELEMETRY_DISABLED: '1'
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'
+    image: node:24-bookworm-slim
+    working_dir: /app
+    user: 1000:1000
+    volumes:
+    - /opt/revo-astro-prod/accounts:/app:ro
+    command:
+    - node
+    - server.js
+    networks:
+      frontend:
+        aliases:
+        - revo-prod-accounts
+      database: {}
+    env_file:
+    - path: /opt/revo-astro-prod/accounts.env
+      format: raw
+  web:
+    restart: unless-stopped
+    environment:
+      DATA_API: http://data:4111
+      ACCOUNT_API: http://gateway:8081
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: '4110'
+      STREET_MAP: /maps/australia.mbtiles
+      PLAN_DIR: /plans
+    volumes:
+    - /opt/revo-astro-prod/web:/app:ro
+    - /opt/revo-astro-prod/australia.mbtiles:/maps/australia.mbtiles:ro
+    - /opt/revo-astro-prod/plans:/plans
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'
+    image: node:24-bookworm-slim
+    working_dir: /app
+    user: 1000:1000
+    command:
+    - node
+    - dist/server/entry.mjs
+    networks:
+      frontend:
+        aliases:
+        - revo-prod-web
+  gateway:
+    image: caddy:2-alpine
+    environment:
+      SCHEME: https
+    restart: unless-stopped
+    ports:
+    - 127.0.0.1:4121:8080
+    volumes:
+    - /opt/revo-astro-prod/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+    - web
+    - data
+    - accounts
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'
+    networks:
+      frontend: {}
+      dokploy-network:
+        aliases:
+        - revo-production-edge
+volumes:
+  pg:
+    external: true
+    name: revo-astro-production-pg
+networks:
+  frontend:
+    ipam:
+      config:
+      - subnet: 172.30.212.0/28
+  database:
+    internal: true
+    ipam:
+      config:
+      - subnet: 172.30.212.16/28
+  dokploy-network:
+    external: true

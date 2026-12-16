@@ -1,4 +1,4 @@
-import { createStore, reconcile } from "solid-js/store";
+import { createStore } from "solid-js/store";
 import { refreshLive } from "./live";
 import { createMemo, createSignal, onMount, onCleanup } from "solid-js";
 import {
@@ -159,7 +159,7 @@ export default function Directory(initial: {
 }) {
   const [props, apply] = createStore({ ...initial });
   refreshLive<Omit<typeof initial, "view">>("/live.json", (data) =>
-    apply(reconcile({ ...data, view: initial.view }, { key: "gymId" })),
+    apply(data),
   );
 
   const { has: isFavorite, toggle: toggleFavorite } = favorites();
@@ -176,7 +176,9 @@ export default function Directory(initial: {
   const access = createMemo(
     () => new Map(props.data.map((g) => [g.id, gymAccess(g, props.now)])),
   );
-  const uniqueStates = [...new Set(props.data.map((g) => g.state))].sort();
+  const uniqueStates = createMemo(() =>
+    [...new Set(props.data.map((g) => g.state))].sort(),
+  );
   const activeFilterCount = () =>
     [
       settings().selectedState !== "All States",
@@ -343,7 +345,7 @@ export default function Directory(initial: {
           aria-label="Filter by state"
         >
           <option value="All States">All states</option>
-          {uniqueStates.map((state) => (
+          {uniqueStates().map((state) => (
             <option value={state}>{state}</option>
           ))}
         </select>
@@ -405,7 +407,7 @@ export default function Directory(initial: {
                 : `${processedGyms().length} of ${props.data.length} locations`}
             </p>
           </div>
-          <RefreshButton class="h-11" reload />
+          <RefreshButton class="h-11" />
         </header>
 
         {props.freshness ? (

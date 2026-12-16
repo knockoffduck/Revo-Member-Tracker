@@ -33,7 +33,8 @@ export default function Replay(initial: {
 }) {
   const [live, apply] = createStore({ ...initial });
   refreshLive<typeof initial>("/live.json?replay", (data) => {
-    if (data.all.length) apply(reconcile(data));
+    if (!data.all.length) throw Error("No readings");
+    apply(reconcile(data));
   });
   const all = live.all;
   const { has: isFavorite, toggle: toggleFavorite, names } = favorites();

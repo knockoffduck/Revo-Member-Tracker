@@ -11,7 +11,7 @@
  * Usage: node scripts/fetch-streets.mjs [target]
  * Default target: .local-maps/australia.mbtiles
  */
-import { open, rename, rm, stat } from "node:fs/promises";
+import { readFile, writeFile, open, rename, rm, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -49,7 +49,9 @@ function verify(path) {
     if (!check || Object.values(check)[0] !== "ok")
       throw Error("SQLite quick_check failed");
     const zoom = db
-      .prepare("SELECT max(cast(value AS integer)) AS z FROM metadata WHERE name='maxzoom'")
+      .prepare(
+        "SELECT max(cast(value AS integer)) AS z FROM metadata WHERE name='maxzoom'",
+      )
       .get();
     const tiles = db.prepare("SELECT count(*) AS n FROM tiles").get();
     if (!zoom?.z || !tiles?.n) throw Error("Archive has no tiles");
@@ -59,12 +61,15 @@ function verify(path) {
   }
 }
 
-async function download({ etag, length }, retries = 6) {
+const version = part + ".etag";
+async function download(retries = 6) {
   for (let attempt = 1; attempt <= retries; attempt++) {
+    const { etag, length } = await head();
     let offset = await size(part);
-    if (offset > length) {
-      console.warn("Partial file is larger than the archive; restarting");
+    const saved = await readFile(version, "utf8").catch(() => null);
+    if (saved !== etag || offset > length) {
       await rm(part, { force: true });
+      await writeFile(version, etag);
       offset = 0;
     }
     if (offset === length) return;
@@ -78,23 +83,27 @@ async function download({ etag, length }, retries = 6) {
       });
       const range = res.headers.get("content-range");
       const got = res.headers.get("etag");
-      const mismatched = offset
-        ? res.status !== 206 || got !== etag || !range?.endsWith(`/${length}`)
-        : got !== etag || Number(res.headers.get("content-length")) !== length;
-      if (mismatched) {
-        // The archive changed between HEAD and this request. Restart cleanly
-        // against the version the server is currently serving.
-        console.warn("Archive changed during download; restarting from zero");
-        await rm(part, { force: true });
-        return download(await head(), Math.max(1, retries - attempt));
+      if (!res.ok || !res.body) {
+        await res.body?.cancel();
+        throw Error(`GET ${res.status}`);
       }
-      if (!res.ok || !res.body) throw Error(`GET ${res.status}`);
+      const valid = offset
+        ? res.status === 206 &&
+          range === `bytes ${offset}-${length - 1}/${length}`
+        : res.status === 200 &&
+          Number(res.headers.get("content-length")) === length;
+      if (!valid || got !== etag) {
+        await res.body.cancel();
+        console.warn("Archive version or range changed; restarting");
+        await rm(part, { force: true });
+        continue;
+      }
       const fh = await open(part, offset ? "a" : "w");
       let done = offset;
       let mark = done;
       try {
         for await (const chunk of res.body) {
-          await fh.write(chunk);
+          await fh.writeFile(chunk);
           done += chunk.length;
           if (done - mark >= 64 * 1024 ** 2) {
             mark = done;
@@ -115,20 +124,26 @@ async function download({ etag, length }, retries = 6) {
 }
 
 let info = null;
-await import("node:fs/promises").then(({ mkdir }) => mkdir(dirname(target), { recursive: true }));
+await import("node:fs/promises").then(({ mkdir }) =>
+  mkdir(dirname(target), { recursive: true }),
+);
 try {
   info = verify(target);
-  console.log(`Already present: ${target} (${info.tiles} tiles, max zoom ${info.zoom})`);
+  console.log(
+    `Already present: ${target} (${info.tiles} tiles, max zoom ${info.zoom})`,
+  );
   process.exit(0);
 } catch {
   // Missing or incomplete target: continue with the download.
 }
 
-const remote = await head();
-console.log(`Archive ${(remote.length / 1024 ** 3).toFixed(2)} GiB, ETag ${remote.etag}`);
-await download(remote);
-if ((await size(part)) !== remote.length) throw Error("Final size does not match");
-info = verify(part);
-await rm(target, { force: true });
+await download();
+try {
+  info = verify(part);
+} catch (error) {
+  await rm(part, { force: true });
+  throw error;
+}
 await rename(part, target);
+await rm(version, { force: true });
 console.log(`Ready: ${target} (${info.tiles} tiles, max zoom ${info.zoom})`);

@@ -1,0 +1,15 @@
+http:
+  routers:
+    revo-production-https:
+      rule: Host(`revotracker.dvcklab.com`)
+      priority: 1000
+      entryPoints: [websecure]
+      service: revo-production-astro
+      tls:
+        certResolver: letsencrypt
+  services:
+    revo-production-astro:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: http://revo-production-edge:8080

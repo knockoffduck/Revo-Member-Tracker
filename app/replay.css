@@ -2,7 +2,7 @@
   font-family: DM;
   src: url(/replay/dm-sans.woff2);
   font-weight: 100 1000;
-  font-display: swap;
+  font-display: fallback;
 }
 .tracker {
   --font: DM, sans-serif;
@@ -146,7 +146,7 @@
   font-family: Space;
   src: url(/replay/space-grotesk.woff2);
   font-weight: 300 700;
-  font-display: swap;
+  font-display: fallback;
 }
 .signal {
   --paper: hsl(215 21% 7%);

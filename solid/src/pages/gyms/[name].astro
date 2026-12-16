@@ -11,9 +11,6 @@ import floorPlans from "../../lib/floor-plans.json";
 import Detail from "../../components/Detail";
 import GymInfoCard from "../../components/GymInfoCard";
 import Nearby from "../../components/Nearby";
-import { buildWeekOutlook } from "../../components/WeekPlanner";
-import { estimatedCapacity } from "../../components/best-time";
-import dayjs from "dayjs";
 const moved = movedTo(Astro.params.name || "");
 if (moved) return Astro.redirect("/gyms/" + encodeURIComponent(moved), 301);
 const s = await snapshot();
@@ -23,21 +20,6 @@ const today = new Intl.DateTimeFormat("sv-SE", {
   timeZone: gym.timezone,
 }).format(s.fetchedAt);
 const { rows, trends } = await detail(gym.gymId, today);
-const upcoming = Array.from({ length: 7 }, (_, i) => {
-  const d = dayjs(today).add(i, "day");
-  return {
-    dow: d.day(),
-    date: d.format("YYYY-MM-DD"),
-    dayLabel: d.format("ddd"),
-    dateLabel: d.format("MMM D"),
-  };
-});
-const week = buildWeekOutlook({
-  trends,
-  capacity: estimatedCapacity(gym.areaSize),
-  upcoming,
-  todayDate: today,
-});
 const plan = (floorPlans as Record<string, string>)[revoSlug(gym.gymName)];
 function nearbyPosition(g: Gym) {
   return g.latitude && g.longitude
@@ -82,7 +64,6 @@ const nearby = centre
       now={s.fetchedAt}
       rows={rows}
       trends={trends}
-      week={week}
       freshness={s.freshness}
       floorPlan={plan ? "/plans/" + revoSlug(gym.gymName) : undefined}
     />

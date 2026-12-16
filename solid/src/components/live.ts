@@ -16,7 +16,11 @@ export function requestRefresh() {
   });
 }
 
-export function refreshLive<T>(path: string, update: (data: T) => void) {
+export function refreshLive<T>(
+  path: string,
+  update: (data: T) => void,
+  manualLoad?: () => Promise<boolean> | undefined,
+) {
   onMount(() => {
     let active = true;
     let pending: Promise<boolean> | undefined;
@@ -43,7 +47,9 @@ export function refreshLive<T>(path: string, update: (data: T) => void) {
       if (!document.hidden) void refresh();
     };
     const manual = (event: Event) =>
-      void refresh().then((event as CustomEvent<(ok: boolean) => void>).detail);
+      void (manualLoad?.() ?? refresh()).then(
+        (event as CustomEvent<(ok: boolean) => void>).detail,
+      );
     const interval = setInterval(tick, 60000);
     document.addEventListener("visibilitychange", tick);
     document.addEventListener(manualEvent, manual);

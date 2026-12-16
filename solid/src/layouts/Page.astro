@@ -51,6 +51,8 @@ const clock = new Intl.DateTimeFormat("en-AU", {
 <!doctype html>
 <html lang="en">
   <head>
+    <link rel="preload" href="/replay/dm-sans.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href="/replay/space-grotesk.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="manifest" href="/manifest.json" />
@@ -66,6 +68,19 @@ const clock = new Intl.DateTimeFormat("en-AU", {
               matchMedia("(prefers-color-scheme:dark)").matches),
         );
       } catch {}
+    </script>
+    <script>
+      if (import.meta.env.PROD && "serviceWorker" in navigator) {
+        const register = () => {
+          void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+        };
+        if (document.readyState === "complete") register();
+        else window.addEventListener("load", register, { once: true });
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden)
+            void navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {});
+        });
+      }
     </script>
   </head>
   <body
