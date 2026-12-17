@@ -21,7 +21,7 @@ export function BaseUrlProvider({ children }: { children: ReactNode }) {
 		try {
 			const stored = window.localStorage.getItem(STORAGE_KEY);
 			// eslint-disable-next-line react-hooks/set-state-in-effect -- Restore the browser-only override after SSR hydration.
-			if (stored) setBaseUrlState(stored);
+			if (stored && stored !== "http://localhost:3001") setBaseUrlState(stored);
 		} catch {
 			// ignore (SSR or storage disabled)
 		}

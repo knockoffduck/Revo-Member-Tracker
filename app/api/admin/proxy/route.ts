@@ -1,3 +1,4 @@
+import { manageUsers } from "./users";
 import { requireAdminSession } from "@/lib/authz";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -48,6 +49,16 @@ async function proxyRequest(request: NextRequest) {
 		}
 	}
 
+	if (targetUrl.origin !== new URL(baseUrl).origin) {
+		return NextResponse.json({ success: false, error: "Invalid origin" }, { status: 400 });
+	}
+	if (/^\/admin\/users(?:\/|$)/.test(targetUrl.pathname)) {
+		return manageUsers(request, targetUrl);
+	}
+
+	if (request.method === "PATCH" || request.method === "DELETE")
+		return NextResponse.json({ success: false }, { status: 405 });
+
 	const upstreamHeaders = new Headers();
 	const accept = request.headers.get("accept");
 	if (accept) upstreamHeaders.set("Accept", accept);
@@ -93,5 +104,13 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+	return proxyRequest(request);
+}
+
+export async function PATCH(request: NextRequest) {
+	return proxyRequest(request);
+}
+
+export async function DELETE(request: NextRequest) {
 	return proxyRequest(request);
 }

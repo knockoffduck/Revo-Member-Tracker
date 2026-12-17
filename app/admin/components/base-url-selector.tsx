@@ -31,7 +31,7 @@ export function BaseUrlSelector() {
 			</div>
 			<div className="space-y-2">
 				<Label htmlFor="base-url" className="text-xs text-muted-foreground">
-					API URL — defaults to localhost:3001. Persists in localStorage.
+					This browser remembers the selected API URL.
 				</Label>
 				<div className="flex gap-2">
 					<Input
