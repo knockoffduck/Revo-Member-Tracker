@@ -1,5 +1,11 @@
 http:
   routers:
+    revo-production-http:
+      rule: Host(`revotracker.dvcklab.com`)
+      priority: 1000
+      entryPoints: [web]
+      middlewares: [redirect-to-https]
+      service: revo-production-astro
     revo-production-https:
       rule: Host(`revotracker.dvcklab.com`)
       priority: 1000
