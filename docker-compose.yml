@@ -1,0 +1,47 @@
+# Dokploy deployment unit for the Astro/Solid frontend.
+# Dokploy injects the Traefik labels and dokploy-network attachment for
+# revotracker.dvcklab.com; the service name and port match the existing domain.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: revo-member-tracker:latest
+    container_name: revo-member-tracker
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+      - path: /opt/revo-astro-prod/accounts.env
+        format: raw
+        required: false
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      BETTER_AUTH_URL: https://revotracker.dvcklab.com
+      PUBLIC_BASE_URL: https://revotracker.dvcklab.com
+      DATA_API: http://revo-prod-data:4111
+      TRACKER_API_URL: http://revo-prod-data:4111
+      ADMIN_API_URLS: http://data:4111,https://revotrackerapi.dvcklab.com
+      STREET_MAP: /maps/australia.mbtiles
+      PLAN_DIR: /plans
+    volumes:
+      - /opt/revo-astro-prod/australia.mbtiles:/maps/australia.mbtiles:ro
+      - /opt/revo-astro-prod/plans:/plans
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - dokploy-network
+      - revo-db
+
+networks:
+  dokploy-network:
+    external: true
+  revo-db:
+    external: true
+    name: revo-astro-prod_database
