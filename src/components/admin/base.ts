@@ -1,18 +1,42 @@
 import { createSignal } from "solid-js";
 
 const STORAGE_KEY = "revo-admin:base-url";
+const PUBLIC_API_URL = "https://revotrackerapi.dvcklab.com";
+const LOCAL_API_URL = "http://localhost:3001";
+
+function isLoopbackHost(hostname: string) {
+  const normalized = hostname.replace(/^\[|\]$/g, "");
+  return (
+    normalized === "localhost" ||
+    normalized === "127.0.0.1" ||
+    normalized === "::1" ||
+    normalized === "0.0.0.0"
+  );
+}
+
+function isLoopbackUrl(url: string) {
+  try {
+    return isLoopbackHost(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+function isLocalBrowser() {
+  return typeof window !== "undefined" && isLoopbackHost(window.location.hostname);
+}
 
 function defaultBaseUrl() {
   if (typeof document !== "undefined") {
     const injected = document
       .querySelector<HTMLElement>("[data-admin-api]")
       ?.dataset.adminApi;
-    if (injected) return injected;
+    if (injected && (isLocalBrowser() || !isLoopbackUrl(injected))) return injected;
   }
-  if (typeof window !== "undefined" && window.location.hostname.endsWith("dvcklab.com")) {
-    return "https://revotrackerapi.dvcklab.com";
+  if (typeof window !== "undefined" && isLocalBrowser()) {
+    return LOCAL_API_URL;
   }
-  return "http://localhost:3001";
+  return PUBLIC_API_URL;
 }
 
 const [baseUrl, setBaseUrlSignal] = createSignal(defaultBaseUrl());
@@ -22,8 +46,12 @@ export { baseUrl };
 export function initBaseUrl() {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (stored) setBaseUrlSignal(stored);
-    else setBaseUrlSignal(defaultBaseUrl());
+    if (stored && (isLocalBrowser() || !isLoopbackUrl(stored))) {
+      setBaseUrlSignal(stored);
+    } else {
+      if (stored) window.localStorage.removeItem(STORAGE_KEY);
+      setBaseUrlSignal(defaultBaseUrl());
+    }
   } catch {
     // ignore storage access errors
   }

@@ -2,13 +2,27 @@
 import Page from "./Page.astro";
 import AdminSidebar from "../components/admin/AdminSidebar.astro";
 const { title, description = "Revo Tracker admin." } = Astro.props;
+const isLoopbackHost = (hostname: string) =>
+  ["localhost", "127.0.0.1", "::1", "0.0.0.0"].includes(hostname.replace(/^\[|\]$/g, ""));
+const isLoopbackUrl = (value: string) => {
+  try {
+    return isLoopbackHost(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+};
+const adminBaseCandidates = [
+  process.env.PUBLIC_ADMIN_API_URL,
+  ...(process.env.ADMIN_API_URLS ?? "").split(","),
+]
+  .map((value) => value?.trim() ?? "")
+  .filter((value) => value && !/^https?:\/\/(data|web|accounts|gateway):/.test(value));
+const isLocalRequest = isLoopbackHost(Astro.url.hostname);
+const preferredAdminBaseCandidates = isLocalRequest
+  ? adminBaseCandidates
+  : adminBaseCandidates.filter((value) => !isLoopbackUrl(value));
 const adminBaseUrl =
-  process.env.PUBLIC_ADMIN_API_URL ||
-  (process.env.ADMIN_API_URLS ?? "")
-    .split(",")
-    .map((value) => value.trim())
-    .find((value) => value && !/^https?:\/\/(data|web|accounts|gateway):/.test(value)) ||
-  "https://revotrackerapi.dvcklab.com";
+  preferredAdminBaseCandidates[0] ?? "https://revotrackerapi.dvcklab.com";
 ---
 
 <Page title={title} description={description} canonical={Astro.url.pathname} noindex>
