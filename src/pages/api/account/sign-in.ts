@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { z } from "zod";
-import { auth } from "../../../lib/auth";
+import { auth, baseAuthUrl, isTrustedOrigin } from "../../../lib/auth";
 import { enforceRateLimit } from "../../../lib/security";
 
 const DUMMY_DOMAIN = "@revo.local";
@@ -42,7 +42,13 @@ export const POST: APIRoute = async ({ request }) => {
   const target = new URL("/api/auth/sign-in/email", request.url);
   const headers = new Headers(request.headers);
   headers.set("Content-Type", "application/json");
-  headers.set("Origin", new URL(request.url).origin);
+  const caller = request.headers.get("origin");
+  headers.set(
+    "Origin",
+    caller && isTrustedOrigin(caller)
+      ? caller
+      : new URL(baseAuthUrl()).origin,
+  );
   return auth.handler(
     new Request(target, {
       method: "POST",
