@@ -1,76 +1,80 @@
 # AGENTS.md
 
-Repo: Revo Member Tracker (Next.js 16 + Astro/Solid + Bun; PostgreSQL for tracker data, announcements and Better Auth accounts).
-Hosted at `revotracker.dvcklab.com`. See `README.md` for product/feature overview and `ADMIN_DASHBOARD.md` for the admin UI.
+Repo: Revo Member Tracker (Astro 6 + SolidJS + Bun; PostgreSQL for tracker data, announcements and Better Auth accounts). No Next.js code remains.
+Hosted at `revotracker.dvcklab.com`. See `README.md` for the product overview, `ADMIN_DASHBOARD.md` for the admin UI and `MIGRATION.md` for the completed migration notes.
 
 ## Quick start
 
 ```bash
 bun install
-# .env must define POCKETBASE_URL, NEXT_PUBLIC_POCKETBASE_URL, POCKETBASE_ADMIN_EMAIL, POCKETBASE_ADMIN_PASSWORD,
-# DATABASE_URL (MySQL), BETTER_AUTH_SECRET, BETTER_AUTH_URL — see .env.example
-bun run dev              # http://localhost:3000 (uses Turbopack)
-bun run build && bun run start
-bun run lint             # next lint (no separate typecheck script)
-bunx tsx scripts/seed-announcement.ts   # seeds one published announcement
+# .env must define DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL, PUBLIC_BASE_URL,
+# DATA_API, TRACKER_API_URL, ADMIN_API_URLS, ADMIN_API_TOKEN and optional RESEND_API_KEY
+bun run dev        # http://localhost:4321
+bun run typecheck  # astro check
+bun run test       # bun test tests
+bun run build      # Astro standalone build
+bun run start      # node dist/server/entry.mjs
+bun run smoke      # Playwright smoke test against http://127.0.0.1:4120
 ```
 
-Database: PostgreSQL via `DATABASE_URL` (`lib/server/tracker-db.ts`). `bun run typecheck` and `bun run test` exist; CI runs both.
+Database: PostgreSQL via `DATABASE_URL`. `bun run typecheck`, `bun run lint` (alias of typecheck) and `bun run test` exist; CI runs them plus `scripts/test-fetch-streets.mjs` and `scripts/test-streaming.mjs`.
 
 ## Repo layout (entrypoints that matter)
 
-- `app/` — Next.js App Router.
-  - `app/page.tsx` — landing redirect/list; `app/gyms/page.tsx` — gym list (server component, calls `lib/fetchData.ts:109 getGyms`).
-  - `app/api/admin/proxy/route.ts` — admin-only reverse proxy; allowlists upstream via `ADMIN_API_URLS` / `NEXT_PUBLIC_ADMIN_API_URL` and forwards `ADMIN_API_TOKEN` as a Bearer header.
-  - `app/api/db/gyminfo/route.ts` and `app/api/account/gym-preferences/route.ts` — PostgreSQL / data-service reads.
-  - `app/admin/*` — admin pages (diagnostics, logs, reports, gyms, users). `app/admin/layout.tsx:8` has a **dev-mode admin bypass** that always returns `true` for `isAdmin` when `NODE_ENV !== "production"` — keep that in mind when testing.
-    - `app/admin/gyms/*` — gyms CRUD backed by the PostgreSQL `tracker_gym` table. `page.tsx` is a server component doing the list query from `searchParams` (q/sort/order/limit/offset); `GymsTable.tsx` is the client UI (search/sort/pagination via URL + create/edit/delete dialogs calling server actions); `actions.ts` (`createGym`/`updateGym`/`deleteGym`) is `"use server"`, Zod-validated, gated by `requireAdminSession()`.
-- `app/db/database.ts` — drizzle/mysql2 pool (server-side, auth DB only).
-- `app/db/schema.ts` — drizzle schema for the Better Auth MySQL tables (user/session/account/verification).
-- `app/api/auth/[...all]/route.ts` — Better Auth handler.
-- `lib/auth.ts` — `betterAuth` instance (drizzle adapter, MySQL, `nextCookies` plugin).
-- `lib/auth-client.ts` — Better Auth react client (`createAuthClient`).
-- `lib/current-user.ts` — server-side `getSession()`/`getCurrentUser()` helpers (Better Auth + `headers()`).
-- `lib/authz.ts` — `getSessionOrThrow()`, `requireAdminSession()` for server actions/route handlers.
-- `lib/server/tracker-db.ts` — server-side PostgreSQL helpers for gyms, announcements, snapshots and readings.
-- `lib/security.ts` — in-process `Map`-backed rate limiter keyed by `${key}:${ip}`. Per-instance only — does not share state across containers/workers.
-- `lib/updates.ts` — announcements CRUD (used by `/updates` and `/admin/users`).
-- `lib/fetchData.ts` — gym reads from the data service with PostgreSQL fallback.
-- `components/ui/` — shadcn/ui primitives (new-york style, neutral base, `components.json`).
-- `app/components/` — app-level shared (Header, Footer, theme provider, toaster, mobile nav).
-- `data/*.json` — committed gym snapshots, written by `lib/filewriter.ts` (`saveToFile`). Not gitignored.
-- `scripts/seed-announcement.ts` — one-off insert into `tracker_announcement`.
+- `src/pages/` — Astro pages and server endpoints.
+  - `index.astro` — live overview map (Solid `Replay` island).
+  - `gyms/index.astro` and `gyms/[name].astro` — gym directory and detail pages.
+  - `auth/sign-in.astro`, `auth/sign-up.astro` — auth forms (`AuthForms.tsx`).
+  - `account.astro`, `account/gympreferences.astro` — account management; redirect when signed out.
+  - `admin/*.astro` — admin pages guarded by `src/middleware.ts` (`NODE_ENV === "development"` bypass in development only; production requires `isAdmin`).
+  - `updates/`, `support.astro`, `about.astro`, `how-to-use.astro`, `404.astro`, `error.astro`.
+  - `api/auth/[...all].ts` — Better Auth handler.
+  - `api/account/` — sign-in/up, email/password, gym preferences.
+  - `api/admin/proxy.ts` — admin reverse proxy; allowlist via `ADMIN_API_URLS` (fallback `PUBLIC_ADMIN_API_URL`, default `http://localhost:3001`), forwards `ADMIN_API_TOKEN` as Bearer.
+  - `api/admin/gyms/` — gym CRUD endpoints, Zod-validated and admin-gated.
+  - `api/updates.ts`, `api/support.ts`, `api/refresh.ts`, `api/db/gyminfo.ts`, `api/db/gym-history.ts`.
+  - `sitemap.xml.ts`, `robots.txt.ts`, `opengraph-image.ts`.
+- `src/layouts/Page.astro` — shared header/footer/metadata/session state; `AdminPage.astro` adds admin chrome.
+- `src/components/` — Solid islands ported from the old Next app: `Replay`, `Directory`, `Detail`, `AuthForms`, `SupportForm`, `CreateUpdateForm`, `UpdateCard`, `Toaster`, `ui.tsx`, and `components/admin/*`.
+- `src/lib/` — shared helpers: `data.ts` (data-service reads), `gym-hours.ts`, `replay-map.ts`, `postcodeData.ts`, `revo-location.ts`, `sortGyms.ts`, `markdown.ts`, `session.ts`, `auth.ts`, `security.ts`, `server/tracker-db.ts`, `server/admin-users.ts`, `server/gym-history.ts`.
+- `src/db/` — Drizzle PostgreSQL pool and Better Auth tables (`user`, `session`, `account`, `verification`).
+- `src/middleware.ts` — security headers/CSP, bot filtering and rate limiting from the old `proxy.ts`, HTTPS redirect, and `/admin` session guard.
+- `src/styles/` — copied design tokens, map and replay CSS.
+- `src/app/gyms/_types.ts` — shared gym types (kept at this path because existing imports use `../app/gyms/_types`).
+- `public/` — static assets, service worker, icons, splash screens, OG image, `manifest.json`.
+- `scripts/` — `seed-announcement.ts` (imports `../src/lib/server/tracker-db`), `import-auth.mjs`, `fetch-streets.mjs`, `test-fetch-streets.mjs`, `test-solid-auth.mjs`, `test-streaming.mjs`, `benchmark.mjs`.
+- `deploy/oracle/` — production Compose/Caddy/Traefik files. `accounts` service was removed; the Astro `web` service now owns auth and all pages.
+- `compose.solid.yml` / `Caddyfile` — local full stack (PostgreSQL, data service, web, Caddy on `:4120`).
 
-Path alias: `@/*` → repo root (`tsconfig.json`).
+## Gotchas
 
-## Gotchas an agent will hit
-
-- **PostgreSQL data architecture.** Gym, reading, trend and announcement data live in `tracker_*` tables queried through `lib/server/tracker-db.ts`; user accounts live in Better Auth tables in the same PostgreSQL database (`app/db/schema.ts`). Schema SQL lives in `lib/server/tracker-db.ts`'s consumer side and `../api/migration/schema.sql`.
-- **Auth is Better Auth** (email/password), served at `/api/auth/[...all]`. Session user has `isAdmin` + `gymPreferences` additional fields (see `lib/current-user.ts`).
-- **CSP in `next.config.mjs` is strict.** `connect-src` is allowlisted to `https://pb.dvcklab.work`, `http://localhost:3001`, `https://revotrackerapi.dvcklab.com`, and Google Analytics hosts. Adding a new external fetch will be blocked until you add the origin to the `cspDirectives` array.
-- **Middleware** (`middleware.ts`) forces HTTPS for non-localhost in production only, via `x-forwarded-proto`.
-- **`/api/gyms/stats/update` and `/api/gyms/stats/latest` are mentioned in `README.md` but are NOT real Next routes.** They are external API calls proxied at runtime through `/api/admin/proxy?path=/gyms/stats/update` etc. (`app/admin/diagnostics/page.tsx` uses `useApiCall` for this). Don't waste time grepping `app/api/gyms` — the directory doesn't exist.
-- **Admin proxy allowlist**: comma-separated `ADMIN_API_URLS` env, fallback `NEXT_PUBLIC_ADMIN_API_URL`, default `http://localhost:3001`. Calls without a `baseUrl` query param use `allowed[0]`.
-- **Sign-up accepts usernames**, not just emails: `app/auth/actions.ts` appends `@revo.local` when input lacks `@`. Password schema: 10+ chars, mixed case, digit (`app/auth/actions.ts`).
-- **Rate-limit quotas** to be aware of if you change them: sign-up 5/15m, sign-in 10/15m, announcement create 10/15m, account actions 5/15m.
-- **Google Analytics ID `G-K1LEB4FNGE`** is hardcoded in `app/layout.tsx` via `next/script`.
-- **Theme**: `next-themes` with `defaultTheme="system"`, `attribute="class"`. Dark mode tokens live in `app/globals.css` (HSL vars consumed by `tailwind.config.ts`).
-- **Docker**: multi-stage `Dockerfile` (oven/bun:1-alpine deps+builder → node:22-alpine runner) uses `output: "standalone"` and BuildKit cache mounts (`/root/.bun/install/cache`, `/app/.next/cache`) — warm rebuilds ≈ 1–2 min. Build args: `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_ADMIN_API_URL`, `NEXT_PUBLIC_POCKETBASE_URL` (inlined into client bundle, must be real at build); `POCKETBASE_URL`, `POCKETBASE_ADMIN_EMAIL`, `POCKETBASE_ADMIN_PASSWORD`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` have placeholder defaults for the build stage only — inject real values at **runtime**. Runs as non-root `node` user, exposes `:3000`, starts with `node server.js`. `.dockerignore` excludes `data/`, `scripts/`, screenshots, and `trends_output.json` (nothing reads them at runtime).
-- **No `typecheck` script** — `tsconfig.json` uses strict + `noEmit` already. Use `bunx tsc --noEmit` if you want a typecheck before committing.
-- **Cloudflare Pages**: the project is not yet configured for `@cloudflare/next-on-pages`. To deploy on Cloudflare Pages, install the package and configure `wrangler.toml` / `package.json` scripts accordingly.
+- **Auth is Better Auth** (email/password) with Drizzle on PostgreSQL. `src/lib/auth.ts` uses the base URL and loopback origin fallbacks; remove `nextCookies` if copying old code from git history, it is Next-only. Forms call `/api/account/sign-in`/`sign-up` which rate-limit and forward to `auth.handler` so cookies are set correctly.
+- **`gymPreferences` is read directly from the `user` table** in `src/lib/session.ts` because it is not a Better Auth `additionalFields` entry. `isAdmin` is an additional field.
+- **Admin access** is enforced in `src/middleware.ts` for `/admin` paths, and again inside admin API routes via `requireAdmin()` in `src/lib/session.ts`. In development (`NODE_ENV === "development"`) admin pages bypass the session check, matching the old Next layout.
+- **CSP and security headers** are set on every response by `src/middleware.ts`. External fetches in browser code must be same-origin or go through `/api/admin/proxy`; Caddy only reverse-proxies and caches fonts.
+- **Astro CSRF origin checking is disabled** (`security.checkOrigin: false` in `astro.config.mjs`) to match the old API behavior. Sensitive endpoints enforce their own origin checks (`gym-preferences`, admin user mutations) and Better Auth validates its own origins.
+- **Bot filter/rate limiter** in `src/middleware.ts` blocks `curl`, Playwright, etc. unless `TRUSTED_IPS` includes the address. Use a browser-like User-Agent for manual checks against the Compose stack. It is in-process memory, not shared across replicas.
+- **Rate limits** in `src/lib/security.ts`: sign-up 5/15m, sign-in 10/15m. They are per-instance.
+- **`/api/admin/proxy`** maps the public `https://revotrackerapi.dvcklab.com` base URL to `DATA_API` server-side; allowed base URLs are controlled by `ADMIN_API_URLS`. Admin UI default comes from `ADMIN_API_URLS` (skipping internal `data`/`web` hosts) or `PUBLIC_ADMIN_API_URL`.
+- **Data service endpoints** in the Astro app: `/snapshot`, `/gyms/replay`, `/gyms/:id/:date`, `/admin/*` come from the sibling `../api` worktree. Keep `DATA_API`/`TRACKER_API_URL` pointed at it.
+- **Database helpers** in `src/lib/server/tracker-db.ts` use `pg.Pool`; schema SQL is in `../api/migration/schema.sql` and `scripts/auth-postgres.sql`. There is no migrations directory.
+- **Service worker** is `public/sw.js` (cache version v9); it skips `/api/`, `/auth/`, search/form query URLs, and caches static assets. Update the version when static caching changes.
+- **Docker**: root `Dockerfile` is a multi-stage Bun/Node 24 build; runtime starts `dist/server/entry.mjs` on `PORT=4110`, non-root `node`. `compose.solid.yml` runs PostgreSQL + data + web + Caddy (`:4120`). Production files live in `deploy/oracle/`; the `accounts.env` file is still used as the web service env file for compatibility.
+- **No `typecheck` framework script differences**: `bun run typecheck` and `bun run lint` both run `astro check`. Use `bunx tsc --noEmit` only if you need raw TypeScript checking; `astro check` is authoritative.
+- **Tests**: `tests/chart.test.mjs` tests pure chart helpers in `src/lib/chart-data.ts` (do not import `.tsx` in Bun tests; JSX runtime differs). `tests/relocation.test.mjs` mocks `fetch` for the snapshot path. `tests/smoke.mjs` needs the Compose stack on `:4120`.
 
 ## Conventions
 
-- Server actions live next to the route (`app/<area>/actions.ts`) and are marked `"use server"`.
-- Zod validates every server-action input; reuse the schemas already defined next to the action.
-- Drizzle is used for the auth PostgreSQL DB; gym/announcement helpers use the `pg` pool in `lib/server/tracker-db.ts`.
-- shadcn/ui: add new primitives via the standard CLI; `components.json` already wires up aliases.
-- Styling: utility-first Tailwind + HSL semantic tokens. Never use raw hex in components — pick a token like `bg-primary`/`text-muted-foreground`.
-- Icons: `lucide-react` (see `app/components/Header.tsx` for usage).
+- Server endpoints live under `src/pages/api/` as Astro `APIRoute` modules; validate input with Zod and gate admin routes with `requireAdmin`.
+- Solid components use `class` (not `className`) and Solid signal primitives; keep island boundaries small and omit React-only libs.
+- Styling uses utility-first Tailwind + HSL semantic tokens; never use raw hex in components. Reuse `src/components/ui.tsx` primitives and existing `Card`/`Button`/`Badge`.
+- Icons come from `lucide-solid`.
+- Dates/times use `dayjs` with UTC/timezone plugins or `Intl.DateTimeFormat` with gym timezone.
 
 ## Don't touch without confirming
 
-- `app/admin/layout.tsx` dev bypass (line 8) — removing/changing affects local admin UX.
-- `next.config.mjs` CSP — adding/removing origins changes the security posture.
-- `lib/security.ts` rate-limit `Map` — replacing with Redis/upstash changes deploy requirements.
-- `Dockerfile` Bun/Node split — keep `bun install --frozen-lockfile` and the standalone output wiring in sync with `next.config.mjs` `output: "standalone"`.
+- `src/middleware.ts` security headers, bot filter and admin guard.
+- `src/lib/auth.ts` secret/base URL/origin handling.
+- `src/lib/security.ts` rate-limit behavior.
+- `Dockerfile`, `compose.solid.yml`, `deploy/oracle/*` and Caddy routing for the production stack.
+- `scripts/import-auth.mjs` (read-only source, target must be empty).

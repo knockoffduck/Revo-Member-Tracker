@@ -1,0 +1,13 @@
+---
+import Page from "../../layouts/Page.astro";
+import { SignUpForm } from "../../components/AuthForms";
+---
+
+<Page
+  title="Create account"
+  description="Create a Revo Tracker account to sync your favourite gyms across devices."
+  canonical="/auth/sign-up"
+  noindex
+>
+  <SignUpForm client:load />
+</Page>

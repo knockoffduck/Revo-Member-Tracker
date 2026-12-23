@@ -1,6 +1,6 @@
 // Cache static assets only. Always request fresh navigation HTML because
 // the same browser can switch between signed-in users.
-const VERSION = "v8";
+const VERSION = "v9";
 const STATIC_CACHE = `revo-static-${VERSION}`;
 const PAGE_CACHE = `revo-pages-${VERSION}`;
 
@@ -97,14 +97,13 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/auth/") ||
     // Search results and form outcomes must never replace the default page.
-    ((url.pathname === "/gyms" || url.pathname === "/support") && url.search !== "") ||
-    url.searchParams.has("_rsc")
+    ((url.pathname === "/gyms" || url.pathname === "/support") && url.search !== "")
   ) {
     return;
   }
 
   if (
-    url.pathname.startsWith("/_astro/") || url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/_astro/") ||
     url.pathname.startsWith("/favicons/") ||
     url.pathname.startsWith("/splash/") ||
     /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?|ttf)$/i.test(url.pathname)

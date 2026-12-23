@@ -1,0 +1,24 @@
+---
+import Page from "./Page.astro";
+import AdminSidebar from "../components/admin/AdminSidebar.astro";
+const { title, description = "Revo Tracker admin." } = Astro.props;
+const adminBaseUrl =
+  process.env.PUBLIC_ADMIN_API_URL ||
+  (process.env.ADMIN_API_URLS ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .find((value) => value && !/^https?:\/\/(data|web|accounts|gateway):/.test(value)) ||
+  "https://revotrackerapi.dvcklab.com";
+---
+
+<Page title={title} description={description} canonical={Astro.url.pathname} noindex>
+  <div
+    data-admin-api={adminBaseUrl}
+    class="mx-auto flex min-h-[calc(100vh-160px)] w-full max-w-7xl flex-col gap-4 px-4 py-4 md:gap-8 md:px-8 md:py-8"
+  >
+    <AdminSidebar path={Astro.url.pathname} />
+    <div class="min-w-0 flex-1 space-y-6">
+      <slot />
+    </div>
+  </div>
+</Page>

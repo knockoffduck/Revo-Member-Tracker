@@ -1,0 +1,46 @@
+---
+import Page from "../../layouts/Page.astro";
+import { UpdateCard } from "../../components/UpdateCard";
+import { getCurrentUser } from "../../lib/session";
+import { getPublishedAnnouncements } from "../../lib/server/tracker-db";
+const updates = await getPublishedAnnouncements().catch((error) => {
+  console.error("Error fetching announcements:", error);
+  return [];
+});
+const user = await getCurrentUser(Astro.request.headers).catch(() => null);
+const admin = Boolean(user?.isAdmin);
+---
+
+<Page
+  title="Updates"
+  description="What changed in Revo Tracker, newest first."
+  canonical="/updates"
+>
+  <div class="container mx-auto max-w-4xl px-4 py-8">
+    <div class="mb-8 flex items-end justify-between">
+      <div>
+        <h1 class="mb-2 text-4xl font-bold">Updates</h1>
+        <p class="text-muted-foreground">Stay tuned with the latest changes and announcements.</p>
+      </div>
+      {admin && (
+        <a href="/updates/create" class="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90">
+          + New Update
+        </a>
+      )}
+    </div>
+    <div class="space-y-6">
+      {updates.length > 0 ? (
+        updates.map((update) => (
+          <UpdateCard
+            title={update.title}
+            date={update.published_at || update.created || ""}
+            category={update.category}
+            content={update.content}
+          />
+        ))
+      ) : (
+        <div class="py-12 text-center text-muted-foreground">No updates found.</div>
+      )}
+    </div>
+  </div>
+</Page>

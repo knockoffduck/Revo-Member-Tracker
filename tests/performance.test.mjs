@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { chartReadings } from "../lib/chart-readings";
-import { readCache } from "../lib/read-cache";
+import { chartReadings } from "../src/lib/chart-readings";
+import { readCache } from "../src/lib/read-cache";
 
 test("chart wall times preserve repeated hours, DST gaps, half hours and zero counts", () => {
     const times = ["2026-04-04 15:05:00.000Z", "2026-04-04 16:05:00.000Z",
@@ -40,7 +40,7 @@ test("a resolved reading is available synchronously until eviction", async () =>
 });
 
 test("compact trends round trip sparse slots without rounding", async () => {
-    const { packTrends, unpackTrends } = await import("../lib/compact-trends");
+    const { packTrends, unpackTrends } = await import("../src/lib/compact-trends");
     const days = [{ dayOfWeek: 6, slots: [
         { time: "00:15", average: 0, sampleCount: 0 },
         { time: "21:45", average: 17.375, sampleCount: 8 },

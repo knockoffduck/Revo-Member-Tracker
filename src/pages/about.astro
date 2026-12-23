@@ -1,0 +1,86 @@
+---
+import Page from "../layouts/Page.astro";
+import { Info, BarChart, Users } from "lucide-solid";
+---
+
+<Page
+  title="About"
+  description="Why Revo Tracker exists: the Revo Fitness site shows one live count, this shows every location at once."
+  canonical="/about"
+>
+  <div class="container mx-auto max-w-4xl px-6 py-12">
+    <div class="space-y-12">
+      <section class="space-y-4 text-center">
+        <h1 class="text-4xl font-bold tracking-tight lg:text-5xl">About Revo Member Tracker</h1>
+        <p class="mx-auto max-w-2xl text-xl text-muted-foreground">
+          Empowering your fitness journey with real-time data and smarter insights.
+        </p>
+      </section>
+
+      <section class="grid items-center gap-8 md:grid-cols-2">
+        <div class="space-y-4">
+          <h2 class="flex items-center gap-2 text-2xl font-bold">
+            <Info class="h-6 w-6 text-primary" />
+            The Problem
+          </h2>
+          <p class="leading-relaxed text-muted-foreground">
+            Revo Fitness provides a live member count on their website, which is great. However, a raw number can be misleading.
+            <br /><br />
+            Is 50 people a lot? In a massive warehouse gym, probably not. But in a smaller studio? It might be packed. Context matters.
+          </p>
+        </div>
+        <div class="rounded-lg border bg-muted/50 p-8">
+          <h3 class="mb-2 font-semibold">Did You Know?</h3>
+          <p class="text-sm text-muted-foreground">
+            Peak times aren&apos;t just about the hour of the day. They fluctuate based on location size, equipment availability, and even the weather. We help you see the bigger picture.
+          </p>
+        </div>
+      </section>
+
+      <section class="space-y-4">
+        <h2 class="flex items-center gap-2 text-2xl font-bold">
+          <BarChart class="h-6 w-6 text-primary" />
+          Our Intelligent Approach
+        </h2>
+        <p class="leading-relaxed text-muted-foreground">
+          Revo Member Tracker doesn&apos;t just scrape numbers; it contextualizes them. We calculate the <strong>Occupancy Ratio</strong> based on the specific capacity of each gym location.
+        </p>
+        <ul class="mt-6 grid gap-4 md:grid-cols-3">
+          <li class="rounded-md border bg-card p-4 shadow-sm">
+            <span class="mb-1 block text-2xl font-bold text-primary">Raw Data</span>
+            <span class="text-sm text-muted-foreground">Official member count from Revo.</span>
+          </li>
+          <li class="rounded-md border bg-card p-4 shadow-sm">
+            <span class="mb-1 block text-2xl font-bold text-primary">Capacity</span>
+            <span class="text-sm text-muted-foreground">Gym-specific size limits.</span>
+          </li>
+          <li class="rounded-md border bg-card p-4 shadow-sm">
+            <span class="mb-1 block text-2xl font-bold text-primary">Fullness %</span>
+            <span class="text-sm text-muted-foreground">True context for your workout.</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="space-y-4">
+        <h2 class="flex items-center gap-2 text-2xl font-bold">
+          <Users class="h-6 w-6 text-primary" />
+          Your Personal Tracker
+        </h2>
+        <p class="leading-relaxed text-muted-foreground">
+          By creating an account, you unlock personalized features:
+        </p>
+        <ul class="ml-4 list-inside list-disc space-y-2 text-muted-foreground">
+          <li><strong>Favorites List:</strong> Save your local gyms for quick access.</li>
+          <li><strong>Historical Trends:</strong> Live readings against the typical pattern for this weekday, typical quiet and peak hours, and a week planner on every gym page.</li>
+          <li><strong>Cross-Device Sync:</strong> Your preferences follow you everywhere.</li>
+        </ul>
+      </section>
+
+      <div class="flex justify-center pt-8">
+        <a href="/gyms" class="inline-flex h-11 items-center justify-center rounded-md bg-primary px-8 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90">
+          Start Tracking Now
+        </a>
+      </div>
+    </div>
+  </div>
+</Page>

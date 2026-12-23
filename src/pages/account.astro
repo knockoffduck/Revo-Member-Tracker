@@ -1,0 +1,19 @@
+---
+import Page from "../layouts/Page.astro";
+import { AccountContent } from "../components/AuthForms";
+import { getCurrentUser } from "../lib/session";
+const user = await getCurrentUser(Astro.request.headers);
+if (!user) return Astro.redirect("/auth/sign-in?next=/account");
+---
+
+<Page
+  title="My account"
+  description="Manage your Revo Tracker account settings."
+  canonical="/account"
+  noindex
+>
+  <AccountContent
+    client:load
+    user={{ id: user.id, email: user.email, name: user.name }}
+  />
+</Page>

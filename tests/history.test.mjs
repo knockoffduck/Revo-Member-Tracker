@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { hoursFor } from "../lib/replay-history";
-import { readingAge } from "../lib/freshness";
+import { hoursFor } from "../src/lib/replay-history";
+import { readingAge } from "../src/lib/freshness";
 
 test("only completed hours appear and missing hours stay empty", () => {
     const data = { a: { "2026-10-04T01": [12, null], "2026-10-04T03": [25, 50] } };

@@ -1,0 +1,36 @@
+---
+import { Activity, Dumbbell, FileText, LayoutDashboard, ScrollText, Users } from "lucide-solid";
+const { path } = Astro.props;
+const navItems = [
+  { href: "/admin/diagnostics", label: "Diagnostics", Icon: Activity },
+  { href: "/admin/logs", label: "Logs", Icon: ScrollText },
+  { href: "/admin/reports", label: "Reports", Icon: FileText },
+  { href: "/admin/gyms", label: "Gyms", Icon: Dumbbell },
+  { href: "/admin/users", label: "Users", Icon: Users },
+];
+---
+
+<aside class="w-full border-b">
+  <div class="space-y-4 pb-4">
+    <div class="flex items-center gap-2 px-2 py-1.5 text-3xl font-bold tracking-tight">
+      <LayoutDashboard class="h-3.5 w-3.5" />
+      Admin
+    </div>
+    <nav class="flex flex-row gap-1 overflow-x-auto">
+      {navItems.map(({ href, label, Icon }) => (
+        <a
+          href={href}
+          class:list={[
+            "flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors",
+            path === href
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          ]}
+        >
+          <Icon class="h-4 w-4" />
+          {label}
+        </a>
+      ))}
+    </nav>
+  </div>
+</aside>

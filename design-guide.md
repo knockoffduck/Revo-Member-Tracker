@@ -4,7 +4,7 @@
 The project uses a custom design system built on top of **Tailwind CSS** and **shadcn/ui**. It supports both Light and Dark modes using CSS variables for semantic color tokens.
 
 ## Typography
-- **Primary Font**: `Inter` (via `next/font/google`)
+- **Primary Font**: `DM Sans` / `Space Grotesk` loaded from `/replay/*.woff2`
 - **Usage**: Applied globally via `body` in `app/layout.tsx`.
 
 ## Colors

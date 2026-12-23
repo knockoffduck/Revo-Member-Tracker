@@ -1,0 +1,13 @@
+---
+import Page from "../../layouts/Page.astro";
+import CreateUpdateForm from "../../components/CreateUpdateForm";
+import { getCurrentUser } from "../../lib/session";
+const user = await getCurrentUser(Astro.request.headers).catch(() => null);
+if (!user?.isAdmin && process.env.NODE_ENV !== "development") {
+  return Astro.redirect("/updates");
+}
+---
+
+<Page title="Create update" description="Publish a Revo Tracker update." canonical="/updates/create" noindex>
+  <CreateUpdateForm client:load />
+</Page>

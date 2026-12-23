@@ -1,0 +1,17 @@
+{
+	admin off
+	auto_https off
+}
+:{$PORT:8080} {
+	bind {$BIND:0.0.0.0}
+	encode zstd gzip
+	@fonts path /replay/dm-sans.woff2 /replay/space-grotesk.woff2
+	header @fonts >Cache-Control "public, max-age=2592000"
+	route {
+		handle_path /tiles/* {
+			root * /srv/tiles
+			file_server
+		}
+		reverse_proxy {$WEB:web:4110}
+	}
+}

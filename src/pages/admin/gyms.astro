@@ -1,0 +1,62 @@
+---
+import AdminPage from "../../layouts/AdminPage.astro";
+import AdminGyms, { type GymAdminRow, type SortKey } from "../../components/admin/AdminGyms";
+import { listTrackerGymsAdmin } from "../../lib/server/tracker-db";
+
+const SORT_KEYS: SortKey[] = ["name", "state", "areaSize", "postcode", "squatRacks", "active", "lastUpdated"];
+const sp = Astro.url.searchParams;
+const q = (sp.get("q") ?? "").trim();
+const sortRaw = (sp.get("sort") ?? "name") as SortKey;
+const sort: SortKey = SORT_KEYS.includes(sortRaw) ? sortRaw : "name";
+const order = sp.get("order") === "desc" ? "desc" : "asc";
+const limit = Math.min(Math.max(Number(sp.get("limit") ?? 25) || 25, 1), 100);
+const offset = Math.max(Number(sp.get("offset") ?? 0) || 0, 0);
+
+let total = 0;
+let gyms: GymAdminRow[] = [];
+let loadError: string | null = null;
+try {
+  const result = await listTrackerGymsAdmin({ q, sort, order, limit, offset });
+  total = result.total;
+  gyms = result.items.map((r) => ({
+    id: r.id,
+    name: r.name,
+    state: r.state,
+    areaSize: r.area_size,
+    address: r.address,
+    postcode: r.postcode,
+    active: r.active ? 1 : 0,
+    timezone: r.timezone,
+    longitude: r.longitude,
+    latitude: r.latitude,
+    squatRacks: r.Squat_Racks,
+    lastUpdated: r.last_updated,
+  }));
+} catch (err) {
+  loadError = (err as Error)?.message || "Failed to load gyms";
+}
+---
+
+<AdminPage title="Admin gyms">
+  <div class="space-y-6">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight">Gyms</h1>
+      <p class="text-sm text-muted-foreground">
+        Manage the list of Revo gyms shown across the site. Deactivate a gym to hide it from public views without losing its history.
+      </p>
+    </div>
+    {loadError ? (
+      <div class="rounded-lg border border-destructive/50 bg-destructive/10 p-6 text-sm text-destructive">
+        <p class="font-medium">Failed to load gyms</p>
+        <p class="mt-1 text-destructive/80">{loadError}</p>
+      </div>
+    ) : (
+      <AdminGyms
+        client:load
+        gyms={gyms}
+        pagination={{ limit, offset, total }}
+        search={{ q, sort, order }}
+      />
+    )}
+  </div>
+</AdminPage>

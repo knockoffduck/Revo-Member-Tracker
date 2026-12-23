@@ -8,7 +8,7 @@ Caddy listens on loopback port 4120. It serves local map data, compresses respon
 
 The regional map reads a local Geofabrik Shortbread 1.0 MBTiles archive through `/map/{z}/{x}/{y}.pbf`. Astro serves those tiles straight from SQLite, so no external tile host or CDN is involved. The archive covers Australia from zoom 0 to 14 and includes roads, buildings, land use, place names and street labels. It is about 2.7 GiB and is not committed.
 
-The Next.js service handles Better Auth, account management, admin, updates, informational pages, support and Next client navigation during the transition. Account tables use PostgreSQL and Drizzle. Caddy preserves the public host. The Astro server asks the account service for preferences only when a session cookie exists. HTML stays out of the service worker cache.
+The Astro/Solid web app now owns every page, including Better Auth, account management, admin, updates, informational pages and support. Account tables use PostgreSQL and Drizzle. Caddy proxies everything to the single Astro server; there is no Next.js account service. HTML stays out of the service worker cache.
 
 The consolidated Bun/Hono service scrapes Revo directly, stores gyms, readings, trends, announcements and scrape state in PostgreSQL, and serves snapshots, completed local-hour averages, historical dates, trends and admin diagnostics. PocketBase and the old separate tracker API are no longer required. Only the gateway publishes a host port. No Cloudflare service or CDN is required.
 
@@ -36,6 +36,10 @@ For a preview reachable over Tailscale and the LAN, add `-f compose.lan.yml` and
 The data service scrapes immediately on startup and then every five minutes, enriches gym metadata every two days, refreshes trends hourly and archives readings older than 90 days weekly. Use the admin diagnostics endpoints or `/gyms/stats/update` and `/gyms/trends/generate` for manual runs.
 
 Open http://localhost:4120, or the Tailscale/LAN address from compose.lan.yml. Without compose.streets.yml the map falls back to the bundled Natural Earth outline and approximate suburb labels. The older raster route still works through TILE_DIR plus LOCAL_TILES=true for an XYZ PNG dataset, but the vector archive is the intended local street layer. Optional legacy features also need PocketBase admin configuration, ADMIN_API_TOKEN and RESEND_API_KEY.
+
+## Next.js retirement
+
+The former Next.js root app (`app/`, `components/`, `hooks/`, `lib/`, `next.config.mjs`, `proxy.ts`, `Dockerfile`, `package.json`) was removed. Its routes, server actions, admin UI, support form, updates pages, static pages, API routes, security middleware and Better Auth setup were ported into the Astro/Solid app in `src/`. `compose.solid.yml`, `Caddyfile`, `deploy/oracle/compose.yml` and `deploy/oracle/Caddyfile` no longer define or route to an `accounts` container. The `accounts.env` production file name is retained only as the web service's environment file.
 
 ## Rehearse account transfer
 

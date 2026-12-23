@@ -18,7 +18,7 @@
 ## Review 2 — routing, capacity and recovery
 
 - Three pairs of Cockburn readings share timestamps during the relocation on 1 November 2026. Preserve all six in an audit table. For the chart use the value matching the current gym capacity (245), retaining the original source. Verify every other keyed reading in both directions.
-- Use a separate PostgreSQL volume, production-only environment files, private database network and a loopback staging port. Route the production host via the existing Traefik TLS resolver only after testing. Public pages, including Next.js navigations, go to Astro. Preserve host and HTTPS on account requests. Keep the dev domain and its noindex header separate.
+- Use a separate PostgreSQL volume, production-only environment files, private database network and a loopback staging port. Route the production host via the existing Traefik TLS resolver only after testing. All public, account and admin pages go to the Astro server. Preserve host and HTTPS on account requests. Keep the dev domain and its noindex header separate.
 - With 7.4 GiB free, reuse the validated regional street coverage from dev and reserve space for PostgreSQL, backups and rollback. Keep all mounted release files separate from dev. Check disk after loading.
 - Save encrypted-in-transit, access-restricted local backups before switching. Schedule automatic database backups and monitor storage. A rollback to the old site also requires restoring its stopped MySQL service for authentication. Disable new account writes and reconcile post-cutover changes first. Do not delete either source.
 
@@ -38,7 +38,11 @@ The isolated production import matched all 58 users, 58 credentials, 224 session
 
 The initial source contained 2,163,620 readings across 86 gym IDs, including the moved location. PostgreSQL stored 2,163,617 unique gym and timestamp pairs. The six original conflicting records are in tracker_reading_conflicts. Every key and non-conflicting value was checked against the bulk import. After the rolling reconciliation the first backup contained 2,163,703 readings and 84 trend records.
 
-The staged service passed the 16-route smoke check, mobile and desktop navigation, maps, chart and font checks, WebKit WA map navigation, foreground service worker registration and an anonymous access check. Keep the old Next.js static files readable during the service worker v7 to v8 transition.
+The staged service passed the 16-route smoke check, mobile and desktop navigation, maps, chart and font checks, WebKit WA map navigation, foreground service worker registration and an anonymous access check. The old Next.js static files were retained during the service worker v7 to v8 transition; the new app uses service worker v9 and no longer needs them.
+
+## Next.js retirement
+
+The Astro/Solid app now handles auth, accounts, admin, updates, support and all pages. The production `deploy/oracle/compose.yml` and `deploy/oracle/Caddyfile` in this branch remove the `accounts` service and route every host path directly to the `web` service. The `accounts.env` file path remains mounted as the web service env file so existing production secrets stay in place. Rebuild the web bundle and update the mounted release on `oracle-vps` to finish the rollout; keep the previous bundle and database backups for rollback.
 
 ## Operations
 

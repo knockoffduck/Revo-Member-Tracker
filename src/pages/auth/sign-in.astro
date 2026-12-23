@@ -1,0 +1,14 @@
+---
+import Page from "../../layouts/Page.astro";
+import { SignInForm } from "../../components/AuthForms";
+const next = Astro.url.searchParams.get("next") ?? undefined;
+---
+
+<Page
+  title="Sign in"
+  description="Sign in to Revo Tracker to sync your favourite gyms across devices."
+  canonical="/auth/sign-in"
+  noindex
+>
+  <SignInForm client:load next={next} />
+</Page>

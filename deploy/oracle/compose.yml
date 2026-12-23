@@ -56,41 +56,20 @@ services:
     env_file:
     - path: /opt/revo-astro-prod/data.env
       format: raw
-  accounts:
+  web:
     restart: unless-stopped
-    depends_on: *id001
-    environment:
-      DATA_API: http://data:4111
-      NODE_ENV: production
-      PORT: '3000'
-      HOSTNAME: 0.0.0.0
-      NEXT_TELEMETRY_DISABLED: '1'
-    logging:
-      driver: json-file
-      options:
-        max-size: 5m
-        max-file: '2'
-    image: node:24-bookworm-slim
-    working_dir: /app
-    user: 1000:1000
-    volumes:
-    - /opt/revo-astro-prod/accounts:/app:ro
-    command:
-    - node
-    - server.js
-    networks:
-      frontend:
-        aliases:
-        - revo-prod-accounts
-      database: {}
+    depends_on:
+      postgres:
+        condition: service_healthy
     env_file:
     - path: /opt/revo-astro-prod/accounts.env
       format: raw
-  web:
-    restart: unless-stopped
     environment:
+      BETTER_AUTH_URL: https://revotracker.dvcklab.com
+      PUBLIC_BASE_URL: https://revotracker.dvcklab.com
       DATA_API: http://data:4111
-      ACCOUNT_API: http://gateway:8081
+      TRACKER_API_URL: http://data:4111
+      ADMIN_API_URLS: http://data:4111,https://revotrackerapi.dvcklab.com
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: '4110'
@@ -115,6 +94,7 @@ services:
       frontend:
         aliases:
         - revo-prod-web
+      database: {}
   gateway:
     image: caddy:2-alpine
     environment:
@@ -127,7 +107,6 @@ services:
     depends_on:
     - web
     - data
-    - accounts
     logging:
       driver: json-file
       options:

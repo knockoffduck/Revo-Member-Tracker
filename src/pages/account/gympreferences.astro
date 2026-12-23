@@ -1,0 +1,22 @@
+---
+import Page from "../../layouts/Page.astro";
+import { GymPreferences } from "../../components/AuthForms";
+import { getCurrentUser } from "../../lib/session";
+import { allTrackerGyms } from "../../lib/server/tracker-db";
+const user = await getCurrentUser(Astro.request.headers);
+if (!user) return Astro.redirect("/auth/sign-in?next=/account/gympreferences");
+const gyms = await allTrackerGyms();
+---
+
+<Page
+  title="Gym preferences"
+  description="Choose which gyms appear in your Revo Tracker lists."
+  canonical="/account/gympreferences"
+  noindex
+>
+  <GymPreferences
+    client:load
+    gyms={gyms.filter((g) => g.active).map((g) => ({ name: g.name, state: g.state }))}
+    initial={user.gymPreferences}
+  />
+</Page>

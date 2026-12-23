@@ -1,6 +1,6 @@
 # Revo Tracker Admin Dashboard — Implementation Guide
 
-A diagnostics / operations dashboard for the `Revo-Tracker-API` backend, built as protected admin pages inside the existing `Revo-Member-Tracker` Next.js app.
+A diagnostics / operations dashboard for the `Revo-Tracker-API` backend, built as protected admin pages inside the Astro/Solid Revo Member Tracker app.
 
 ---
 
@@ -16,13 +16,13 @@ A single admin-only section (`/admin/*`) of the public site that lets you:
 | `/admin/gyms` | CRUD for the local `Revo_Gyms` table (search/sort/paginate, create/edit/delete, inline active toggle). Backed by server actions + Drizzle directly (not the admin proxy). |
 | `/admin/users` | Search/edit/delete user accounts and toggle admin status (proxied to the external `Revo-Tracker-API`). |
 
-The backend base URL is configurable in the UI (defaults to `http://localhost:3001`) and persisted in `localStorage`. You can also set a build-time default via `NEXT_PUBLIC_ADMIN_API_URL`. The dashboard talks to the backend directly via fetch + EventSource — no Next.js API route proxying required.
+The backend base URL is configurable in the UI and persisted in `localStorage`. The default comes from `ADMIN_API_URLS` (preferring the public origin) or `PUBLIC_ADMIN_API_URL`. Requests go through the admin-only `/api/admin/proxy` endpoint, which supports SSE streaming for logs and scripts.
 
 ---
 
 ## 2. Files added / changed
 
-### Frontend (Next.js — `Revo-Member-Tracker`)
+### Frontend (Astro + Solid — `src/`)
 
 ```
 app/admin/
@@ -57,11 +57,11 @@ src/
 
 Small adjustments to existing files:
 - `Revo-Tracker-API/src/index.ts` — added CORS middleware and `app.route("/", admin)`.
-- `Revo-Member-Tracker/next.config.mjs` — added the default backend origin to the `connect-src` CSP directive so the dashboard can fetch/EventSource from `http://localhost:3001` (and the production API origin).
+- `src/middleware.ts` — added the default backend origin to the `connect-src` CSP directive so the dashboard can fetch/EventSource from `http://localhost:3001` (and the production API origin).
 - `Revo-Member-Tracker/components/ui/progress.tsx` — fixed track/indicator styling so progress bars are visible.
-- `Revo-Member-Tracker/app/admin/layout.tsx` — fixed negative margins that clipped the sidebar; added outer padding so the admin layout sits inset from the viewport edges.
-- `Revo-Member-Tracker/app/admin/components/admin-sidebar.tsx` — rounded the sidebar container.
-- `Revo-Member-Tracker/app/admin/components/base-url-context.tsx` — supports `NEXT_PUBLIC_ADMIN_API_URL` as the default backend URL (falls back to `http://localhost:3001`).
+- `src/components/admin/layout.tsx` — fixed negative margins that clipped the sidebar; added outer padding so the admin layout sits inset from the viewport edges.
+- `src/components/admin/components/admin-sidebar.tsx` — rounded the sidebar container.
+- `src/components/admin/components/base-url-context.tsx` — supports `PUBLIC_ADMIN_API_URL` as the default backend URL (falls back to `http://localhost:3001`).
 
 ---
 
@@ -73,7 +73,7 @@ The admin section has three layers:
 
 2. **Server-side API proxy** — every admin dashboard request to the backend is routed through `POST|GET /api/admin/proxy`. This route:
    - Validates the current user is a signed-in admin via Better Auth (`requireAdminSession()`).
-   - Validates the requested backend base URL against an allowlist (`ADMIN_API_URLS`, falling back to `NEXT_PUBLIC_ADMIN_API_URL`, then `http://localhost:3001`).
+   - Validates the requested backend base URL against an allowlist (`ADMIN_API_URLS`, falling back to `PUBLIC_ADMIN_API_URL`, then `http://localhost:3001`).
    - Attaches the real backend `ADMIN_TOKEN` from the server environment (`ADMIN_API_TOKEN`) as `Authorization: Bearer <token>`.
    - Proxies the request and streams SSE responses back to the browser.
 
@@ -198,7 +198,7 @@ Visit `http://localhost:3000/admin/diagnostics`. You'll be redirected to sign in
 3. Open the **Logs** tab to tail the server's live output while you trigger runs.
 4. Open the **Reports** tab to inspect any `reports/stat-audit-*.json` files.
 
-For a deployed frontend, set `NEXT_PUBLIC_ADMIN_API_URL=https://your-api-domain.com` at build time so the default base URL points at the live backend instead of localhost.
+For a deployed frontend, set `PUBLIC_ADMIN_API_URL=https://your-api-domain.com` at build time so the default base URL points at the live backend instead of localhost.
 
 ---
 
@@ -213,7 +213,7 @@ ADMIN_API_TOKEN=<same-value-as-backend-ADMIN_TOKEN>
 ADMIN_API_URLS=https://revotrackerapi.dvcklab.com,http://localhost:3001
 ```
 
-`ADMIN_API_URLS` is a comma-separated allowlist of backend base URLs the dashboard is allowed to proxy to. If it is not set, the proxy falls back to `NEXT_PUBLIC_ADMIN_API_URL` and then `http://localhost:3001`.
+`ADMIN_API_URLS` is a comma-separated allowlist of backend base URLs the dashboard is allowed to proxy to. If it is not set, the proxy falls back to `PUBLIC_ADMIN_API_URL` and then `http://localhost:3001`.
 
 The browser no longer needs the admin token, so the token input has been removed from the dashboard UI.
 
@@ -277,7 +277,7 @@ When `CORS_ORIGINS` is **not** set, the API automatically echoes any `localhost`
 
 ### CSP `connect-src`
 
-Next.js injects a strict `Content-Security-Policy` via `next.config.mjs`. The dashboard makes direct `fetch` and `EventSource` calls to the configurable backend URL, so that origin must be listed in `connect-src`. The default config now includes both `http://localhost:3001` and the production API origin (`https://revotrackerapi.dvcklab.com`). If you change the frontend domain or backend domain, update `connect-src` accordingly or the browser will block requests with a CSP violation.
+Astro middleware injects a strict `Content-Security-Policy` on every response. Admin requests are same-origin through `/api/admin/proxy`, so `connect-src 'self'` is sufficient. If you change the frontend or backend domain, update the proxy allowlist and CSP accordingly.
 
 ---
 
@@ -285,19 +285,19 @@ Next.js injects a strict `Content-Security-Policy` via `next.config.mjs`. The da
 
 | File | Role |
 |---|---|
-| `Revo-Member-Tracker/app/admin/layout.tsx` | Auth gate + sidebar |
-| `Revo-Member-Tracker/app/admin/diagnostics/page.tsx` | Main control panel |
-| `Revo-Member-Tracker/app/admin/logs/page.tsx` | Scrape log + live stream |
-| `Revo-Member-Tracker/app/admin/reports/page.tsx` | Report browser |
-| `Revo-Member-Tracker/app/admin/components/api-call-card.tsx` | Per-endpoint UI |
-| `Revo-Member-Tracker/app/admin/components/script-runner-card.tsx` | Per-script UI |
-| `Revo-Member-Tracker/app/admin/components/use-api-call.ts` | fetch / EventSource hook (routes through `/api/admin/proxy`) |
-| `Revo-Member-Tracker/app/admin/components/base-url-context.tsx` | localStorage base URL + `buildProxyUrl()` helper |
+| `src/components/admin/layout.tsx` | Auth gate + sidebar |
+| `src/components/admin/diagnostics/page.tsx` | Main control panel |
+| `src/components/admin/logs/page.tsx` | Scrape log + live stream |
+| `src/components/admin/reports/page.tsx` | Report browser |
+| `src/components/admin/components/api-call-card.tsx` | Per-endpoint UI |
+| `src/components/admin/components/script-runner-card.tsx` | Per-script UI |
+| `src/components/admin/components/use-api-call.ts` | fetch / EventSource hook (routes through `/api/admin/proxy`) |
+| `src/components/admin/components/base-url-context.tsx` | localStorage base URL + `buildProxyUrl()` helper |
 | `Revo-Member-Tracker/app/api/admin/proxy/route.ts` | Server-side admin API proxy (adds `ADMIN_TOKEN`, streams SSE) |
-| `Revo-Member-Tracker/app/admin/components/json-viewer.tsx` | Colored JSON viewer |
+| `src/components/admin/components/json-viewer.tsx` | Colored JSON viewer |
 | `Revo-Member-Tracker/components/ui/tabs.tsx` | Tabs primitive |
 | `Revo-Member-Tracker/components/ui/progress.tsx` | Progress bar component (style fix) |
-| `Revo-Member-Tracker/next.config.mjs` | CSP config including API `connect-src` |
+| `src/middleware.ts` | CSP config including API `connect-src` |
 | `Revo-Tracker-API/src/admin.ts` | All admin endpoints + auth + console hook |
 | `Revo-Tracker-API/src/utils/progress.ts` | Event bus + SSE helpers |
 | `Revo-Tracker-API/src/utils/streaming.ts` | Streaming wrappers around scrape/trend functions |

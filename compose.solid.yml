@@ -44,42 +44,35 @@ services:
       PROXY_USERNAME: ${PROXY_USERNAME:-}
       PROXY_PASSWORD: ${PROXY_PASSWORD:-}
       PROXY_INSECURE_TLS: ${PROXY_INSECURE_TLS:-}
-  accounts:
+  web:
     <<: [*service, *source]
     build:
       context: .
-      args:
-        NEXT_PUBLIC_BASE_URL: ${ORIGIN:-http://localhost:4120}
+      dockerfile: Dockerfile
     environment:
       DATABASE_URL: *db
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set an independent random secret}
       BETTER_AUTH_URL: ${ORIGIN:-http://localhost:4120}
+      PUBLIC_BASE_URL: ${ORIGIN:-http://localhost:4120}
       DATA_API: http://data:4111
       TRACKER_API_URL: http://data:4111
       ADMIN_API_URLS: http://data:4111,https://revotrackerapi.dvcklab.com
       ADMIN_API_TOKEN: ${ADMIN_TOKEN:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-  web:
-    build:
-      context: .
-      dockerfile: solid/Dockerfile
-    restart: unless-stopped
-    environment:
-      DATA_API: http://data:4111
-      LOCAL_TILES: ${LOCAL_TILES:-false}
-      ACCOUNT_API: http://accounts:3000
-    volumes:
-      - plans:/app/solid/.plans
+      SUPPORT_TO: ${SUPPORT_TO:-ddarm4@gmail.com}
+      SUPPORT_FROM: ${SUPPORT_FROM:-Revo Tracker <support@revotracker.dvcklab.com>}
+      HOST: 0.0.0.0
+      PORT: "4110"
+      NODE_ENV: production
   gateway:
     image: caddy:2
+    restart: unless-stopped
     environment:
       SCHEME: ${SCHEME:-http}
-    restart: unless-stopped
     ports: ["127.0.0.1:4120:8080"]
     volumes:
-      - ./solid/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${TILE_DIR:-./tiles}:/srv/tiles:ro
-    depends_on: [web, data, accounts]
+    depends_on: [web, data]
 volumes:
   pg:
-  plans:

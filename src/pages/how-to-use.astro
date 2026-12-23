@@ -1,0 +1,120 @@
+---
+import Page from "../layouts/Page.astro";
+import { MousePointerClick, Activity } from "lucide-solid";
+---
+
+<Page
+  title="How to use it"
+  description="How to read the crowd levels, the count chart and the squat rack numbers in Revo Tracker."
+  canonical="/how-to-use"
+>
+  <div class="container mx-auto max-w-4xl px-6 py-12">
+    <div class="space-y-12">
+      <section class="space-y-4 text-center">
+        <h1 class="text-4xl font-bold tracking-tight lg:text-5xl">How to Use Revo Tracker</h1>
+        <p class="mx-auto max-w-2xl text-xl text-muted-foreground">
+          A quick guide to understanding our data and using the app effectively.
+        </p>
+      </section>
+
+      <section class="space-y-4 rounded-2xl border bg-card p-6">
+        <h2 class="text-2xl font-bold">Explore gyms across Australia</h2>
+        <p class="text-muted-foreground">Select a state on the <a href="/" class="text-foreground underline">overview map</a>. Choose a numbered group to zoom in, or use the gym picker to find a regional location. Circles show member counts. A dash means there was no reading.</p>
+        <p class="text-muted-foreground">Choose an hour below the map to compare average occupancy in the selected gym&apos;s state. Times are local to that gym. Choose Now for the latest counts.</p>
+      </section>
+
+      <section class="space-y-6">
+        <h2 class="border-b pb-2 text-2xl font-bold">Understanding the Gym Card</h2>
+        <div class="grid items-center gap-8 md:grid-cols-2">
+          <div class="space-y-4 leading-relaxed text-muted-foreground">
+            <p>
+              Each card represents a Revo Fitness location. At a glance, you can see the <strong>Gym Name</strong> and the current real-time <strong>Occupancy</strong> (number of members present).
+            </p>
+            <p>
+              We analyse this number against the gym&apos;s specific capacity to determine how &quot;full&quot; it feels.
+            </p>
+          </div>
+          <div class="mx-auto w-full max-w-sm rounded-xl border bg-card shadow-md">
+            <div class="flex flex-row items-center justify-between space-y-0 p-6 pb-2">
+              <div class="font-semibold leading-none tracking-tight">Revo Example Gym</div>
+              <Activity class="h-4 w-4 text-muted-foreground" />
+            </div>
+            <div class="p-6 pt-0">
+              <div class="text-2xl font-bold">45 Members</div>
+              <p class="text-xs text-muted-foreground">Updated just now</p>
+              <div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-secondary">
+                <div class="h-full w-[45%] bg-yellow-500" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="space-y-6">
+        <h2 class="border-b pb-2 text-2xl font-bold">What do the Colours Mean?</h2>
+        <div class="grid gap-6 md:grid-cols-3">
+          <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/5">
+            <div class="p-6">
+              <h3 class="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-400">
+                <span class="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                Quiet: under 30%
+              </h3>
+              <p class="mt-3 text-foreground/80">The gym is quiet. Plenty of equipment available. Perfect time for a workout.</p>
+            </div>
+          </div>
+          <div class="rounded-xl border border-amber-500/30 bg-amber-500/5">
+            <div class="p-6">
+              <h3 class="flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-400">
+                <span class="h-2.5 w-2.5 rounded-full bg-amber-500" aria-hidden="true"></span>
+                Moderate: 30 to 70%
+              </h3>
+              <p class="mt-3 text-foreground/80">Moderate traffic. You might wait for a bench or rack, but it&apos;s manageable.</p>
+            </div>
+          </div>
+          <div class="rounded-xl border border-red-500/30 bg-red-500/5">
+            <div class="p-6">
+              <h3 class="flex items-center gap-2 font-semibold text-red-700 dark:text-red-400">
+                <span class="h-2.5 w-2.5 rounded-full bg-red-500" aria-hidden="true"></span>
+                Busy: over 70%
+              </h3>
+              <p class="mt-3 text-foreground/80">Very busy. Expect crowds and waiting times. Maybe save leg day for later.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="space-y-6">
+        <h2 class="flex items-center gap-2 border-b pb-2 text-2xl font-bold">
+          <MousePointerClick class="h-6 w-6" />
+          Go Deeper
+        </h2>
+        <p class="leading-relaxed text-muted-foreground">
+          Want to plan ahead? <strong>Click on any gym card</strong> to view detailed historical charts.
+          <br />
+          We track occupancy trends over time, allowing you to see which days and hours are typically the busiest for your specific location.
+        </p>
+      </section>
+
+      <section class="space-y-6">
+        <h2 class="border-b pb-2 text-2xl font-bold">Reading the Chart and Finding a Quiet Time</h2>
+        <div class="space-y-4 leading-relaxed text-muted-foreground">
+          <p>
+            The verdict at the top of each gym page does the maths for you: go now, wait, or avoid the typical peak. Under it, the chart shows the solid line as today&apos;s actual readings and the dashed line as a typical day like this one. Gaps in the solid line mean no reading was recorded then.
+          </p>
+          <p>
+            The shaded band marks the usually quietest hour, and the sentence under the chart names the typical quiet and peak windows in words. Use the arrows beside the date to look at other days, including tomorrow and the next week, which show the typical pattern for that weekday. The week planner under the chart summarises all seven days: tap any day to open it.
+          </p>
+          <p>
+            The <strong>% full</strong> on each card is occupancy against an estimated capacity worked out from gym size. The gyms list opens quietest first, and Quiet only hides everything at Moderate or Busy.
+          </p>
+        </div>
+      </section>
+
+      <div class="flex justify-center pt-8">
+        <a href="/gyms" class="inline-flex h-11 items-center justify-center rounded-md bg-primary px-8 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90">
+          Find a Gym
+        </a>
+      </div>
+    </div>
+  </div>
+</Page>

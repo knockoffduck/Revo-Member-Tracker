@@ -12,37 +12,14 @@
 	encode zstd gzip
 	@fonts path /replay/dm-sans.woff2 /replay/space-grotesk.woff2
 	header @fonts >Cache-Control "public, max-age=2592000"
-	@public path / /gyms /gyms/* /history/* /live.json /map/* /plans/* /_astro/* /replay/* /favicons/* /splash/* /RevoTracker-logo.svg
-	header @public {
-		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
-		X-Frame-Options DENY
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
-	}
 	route {
 		handle_path /tiles/* {
 			root * /srv/tiles
 			file_server
 		}
-		# Public routes always belong to Astro, including navigation from Next.js.
-		reverse_proxy @public {$WEB:revo-prod-web:4110}
-		reverse_proxy {$LEGACY:revo-prod-accounts:3000} {
+		reverse_proxy {$WEB:revo-prod-web:4110} {
 			header_up X-Forwarded-Proto {$SCHEME:https}
 			header_up X-Forwarded-For {client_ip}
 		}
 	}
-}
-
-# Private origin for Astro's server-side session and preference lookups.
-:8081 {
-  @session path /api/account/gym-preferences /api/auth/get-session
-  handle @session {
-   reverse_proxy revo-prod-accounts:3000 {
-    header_up Host revotracker.dvcklab.com
-    header_up X-Forwarded-Proto https
-   }
-  }
-  handle {
-    respond 404
-  }
 }

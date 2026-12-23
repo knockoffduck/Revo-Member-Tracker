@@ -1,0 +1,17 @@
+---
+import Page from "../layouts/Page.astro";
+---
+
+<Page title="Page not found" description="We can't find that page." canonical="/404" noindex>
+  <div class="mx-auto flex min-h-[60vh] w-full max-w-lg flex-col items-center justify-center gap-5 px-6 py-16 text-center">
+    <p class="text-sm font-medium tracking-[0.2em] text-muted-foreground">404</p>
+    <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">We can&apos;t find that page</h1>
+    <p class="max-w-sm text-sm leading-relaxed text-muted-foreground">
+      The link may be out of date. The full list of Revo locations, with live counts, is one tap away.
+    </p>
+    <div class="flex flex-wrap items-center justify-center gap-3">
+      <a href="/gyms" class="inline-flex h-10 items-center rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90">Browse gyms</a>
+      <a href="/" class="inline-flex h-10 items-center rounded-md border border-input bg-background px-6 text-sm font-medium shadow-sm hover:bg-accent">Go home</a>
+    </div>
+  </div>
+</Page>

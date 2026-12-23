@@ -1,62 +1,25 @@
-# Dependencies
 node_modules
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# Build outputs
-.next
-out
 dist
+.astro
+out
 tsconfig.tsbuildinfo
-
-# Environment files
 .env
-.env.local
-.env.*.local
-.env.example
-
-# Git
+.env.*
 .git
+.github
 .gitignore
-
-# IDE
 .vscode
 .idea
-*.swp
-*.swo
-
-# OS
 .DS_Store
-Thumbs.db
-
-# Logs
 logs
-*.log
-
-# Testing
-coverage
-.nyc_output
-
-# Local tooling / one-off scripts (not needed in the image)
-.impeccable
 scripts
-
-# Static data snapshots & analysis artifacts (nothing reads them at runtime)
-data
-trends_output.json
-
-# Screenshots and other images at repo root
-*.png
-*.jpg
-*.jpeg
-
-# Docs & Docker files themselves
+tests
+reports
 *.md
 Dockerfile
 docker-compose*.yml
-solid/
-.env.*
-tiles/
-.local-maps/
+compose*.yml
+deploy
+tiles
+.local-maps
+.plans
