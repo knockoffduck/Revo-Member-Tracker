@@ -34,7 +34,7 @@ services:
       - -c
       - >-
         set -a; [ -f /run/revo.env ] && . /run/revo.env; set +a;
-        export DATABASE_URL="$(printf '%s' "$DATABASE_URL" | sed 's/@postgres:5432/@revo-astro-prod-postgres-1:5432/')";
+        export DATABASE_URL="$$(printf '%s' "$$DATABASE_URL" | sed 's/@postgres:5432/@revo-astro-prod-postgres-1:5432/')";
         export DATA_API=http://revo-prod-data:4111 TRACKER_API_URL=http://revo-prod-data:4111;
         export ADMIN_API_URLS="http://revo-prod-data:4111,https://revotrackerapi.dvcklab.com";
         exec node dist/server/entry.mjs
