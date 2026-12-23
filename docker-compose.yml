@@ -12,9 +12,8 @@ services:
     env_file:
       - path: .env
         required: false
-      - path: /opt/revo-astro-prod/accounts.env
-        format: raw
-        required: false
+    group_add:
+      - "0"
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
@@ -27,8 +26,13 @@ services:
       STREET_MAP: /maps/australia.mbtiles
       PLAN_DIR: /plans
     volumes:
+      - /opt/revo-astro-prod/accounts.dokploy.env:/run/revo.env:ro
       - /opt/revo-astro-prod/australia.mbtiles:/maps/australia.mbtiles:ro
       - /opt/revo-astro-prod/plans:/plans
+    command:
+      - sh
+      - -c
+      - "set -a; [ -f /run/revo.env ] && . /run/revo.env; set +a; exec node dist/server/entry.mjs"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
