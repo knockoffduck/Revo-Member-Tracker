@@ -1,22 +1,14 @@
 import { MetadataRoute } from 'next'
-import { createPublicPb } from "@/lib/server/pocketbase";
+import { allTrackerGyms } from "@/lib/server/tracker-db";
 
-/**
- * Generates a sitemap for the application to improve SEO.
- * Includes static routes and dynamic gym routes.
- *
- * @returns {Promise<MetadataRoute.Sitemap>} An array of sitemap entries.
- */
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://revotracker.dvcklab.com'
 
   let gymEntries: MetadataRoute.Sitemap = []
   try {
-    const pb = createPublicPb();
-    const gyms = await pb.collection("Revo_Gyms").getFullList({
-      fields: "name",
-      batch: 200,
-    });
+    const gyms = await allTrackerGyms();
     gymEntries = gyms.map((gym) => ({
       url: `${baseUrl}/gyms/${encodeURIComponent(gym.name)}`,
       lastModified: new Date(),

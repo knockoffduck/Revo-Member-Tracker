@@ -1,13 +1,11 @@
-import { createAdminPb } from "@/lib/server/pocketbase";
+import { createAnnouncementDb } from "../lib/server/tracker-db";
 
 async function seed() {
-    console.log("Seeding announcement...");
-    try {
-        const pb = await createAdminPb();
-        await pb.collection("announcements").create({
-            title: "Welcome to the new Updates Tab!",
-            slug: "welcome-updates",
-            content: `
+	console.log("Seeding announcement...");
+	try {
+		await createAnnouncementDb({
+			title: "Welcome to the new Updates Tab!",
+			content: `
 # Welcome!
 
 We are excited to introduce the **Updates** tab. Here you will find:
@@ -19,16 +17,14 @@ We are excited to introduce the **Updates** tab. Here you will find:
 
 Stay tuned for more updates.
       `,
-            summary: "Introduction to the new updates feature.",
-            category: "feature",
-            status: "published",
-            published_at: new Date().toISOString(),
-        });
-        console.log("Announcement seeded successfully!");
-    } catch (error) {
-        console.error("Error seeding announcement:", error);
-    }
-    process.exit(0);
+			category: "feature",
+			status: "published",
+		});
+		console.log("Announcement seeded successfully!");
+	} catch (error) {
+		console.error("Error seeding announcement:", error);
+	}
+	process.exit(0);
 }
 
 seed();

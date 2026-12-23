@@ -48,35 +48,13 @@ services:
     - bun
     - migration/server.ts
     networks:
-    - frontend
-    - database
+      frontend: {}
+      database: {}
+      dokploy-network:
+        aliases:
+        - revo-prod-data
     env_file:
     - path: /opt/revo-astro-prod/data.env
-      format: raw
-  sync:
-    restart: unless-stopped
-    depends_on: *id001
-    image: oven/bun:1.4.4-alpine
-    command:
-    - bun
-    - migration/sync.ts
-    - watch
-    environment:
-      NODE_ENV: production
-    logging:
-      driver: json-file
-      options:
-        max-size: 5m
-        max-file: '2'
-    working_dir: /app
-    user: 1000:1000
-    volumes:
-    - /opt/revo-astro-prod/data:/app:ro
-    networks:
-    - frontend
-    - database
-    env_file:
-    - path: /opt/revo-astro-prod/sync.env
       format: raw
   accounts:
     restart: unless-stopped

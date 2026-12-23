@@ -1,6 +1,11 @@
 "use server";
 
-import { createAdminPb } from "@/lib/server/pocketbase";
+import {
+	createTrackerGym,
+	deleteTrackerGym,
+	gymReadingCount,
+	updateTrackerGym,
+} from "@/lib/server/tracker-db";
 import { requireAdminSession } from "@/lib/authz";
 import { gymSchema, type GymMutationResult } from "./schema";
 import { z } from "zod";
@@ -16,20 +21,6 @@ async function assertAdmin(): Promise<boolean> {
 	}
 }
 
-const toPbGym = (data: z.infer<typeof gymSchema>) => ({
-	name: data.name,
-	state: data.state,
-	area_size: data.areaSize,
-	address: data.address,
-	postcode: data.postcode,
-	active: data.active === 1 || data.active === true,
-	timezone: data.timezone,
-	latitude: data.latitude ?? 0,
-	longitude: data.longitude ?? 0,
-	Squat_Racks: data.squatRacks,
-	last_updated: new Date().toISOString(),
-});
-
 export const createGym = async (input: z.infer<typeof gymSchema>): Promise<GymMutationResult> => {
 	if (!(await assertAdmin())) {
 		return { success: false, message: "Unauthorized" };
@@ -40,9 +31,19 @@ export const createGym = async (input: z.infer<typeof gymSchema>): Promise<GymMu
 	}
 
 	try {
-		const pb = await createAdminPb();
-		const record = await pb.collection("Revo_Gyms").create(toPbGym(parsed.data));
-		return { success: true, message: "Gym created", data: { id: record.id } };
+		const id = await createTrackerGym({
+			name: parsed.data.name,
+			state: parsed.data.state,
+			areaSize: parsed.data.areaSize,
+			address: parsed.data.address,
+			postcode: parsed.data.postcode,
+			active: parsed.data.active === 1 || parsed.data.active === true,
+			timezone: parsed.data.timezone,
+			latitude: parsed.data.latitude,
+			longitude: parsed.data.longitude,
+			squatRacks: parsed.data.squatRacks,
+		});
+		return { success: true, message: "Gym created", data: { id } };
 	} catch (err) {
 		return {
 			success: false,
@@ -77,16 +78,15 @@ export const updateGym = async (
 	if (parsed.data.timezone !== undefined) updates.timezone = parsed.data.timezone;
 	if (parsed.data.latitude !== undefined) updates.latitude = parsed.data.latitude;
 	if (parsed.data.longitude !== undefined) updates.longitude = parsed.data.longitude;
-	if (parsed.data.squatRacks !== undefined) updates.Squat_Racks = parsed.data.squatRacks;
-	updates.last_updated = new Date().toISOString();
+	if (parsed.data.squatRacks !== undefined) updates.squat_racks = parsed.data.squatRacks;
 
 	if (Object.keys(updates).length === 0) {
 		return { success: false, message: "No fields to update" };
 	}
 
 	try {
-		const pb = await createAdminPb();
-		await pb.collection("Revo_Gyms").update(idParsed.data, updates);
+		const updated = await updateTrackerGym(idParsed.data, updates);
+		if (!updated) return { success: false, message: "Gym not found" };
 		return { success: true, message: "Gym updated" };
 	} catch (err) {
 		return {
@@ -106,20 +106,15 @@ export const deleteGym = async (id: string): Promise<GymMutationResult> => {
 	}
 
 	try {
-		const pb = await createAdminPb();
-		const dependents = await pb.collection("Revo_Gym_Count").getList(1, 1, {
-			filter: pb.filter("gym_id={:gymId}", { gymId: idParsed.data }),
-		});
-		const depCount = dependents.totalItems;
-
+		const depCount = await gymReadingCount(idParsed.data);
 		if (depCount > 0) {
 			return {
 				success: false,
 				message: `Cannot delete: ${depCount} historical count record(s) reference this gym. Deactivate it instead.`,
 			};
 		}
-
-		await pb.collection("Revo_Gyms").delete(idParsed.data);
+		const deleted = await deleteTrackerGym(idParsed.data);
+		if (!deleted) return { success: false, message: "Gym not found" };
 		return { success: true, message: "Gym deleted" };
 	} catch (err) {
 		return {

@@ -1,0 +1,22 @@
+http:
+  routers:
+    revo-api-http:
+      rule: Host(`revotrackerapi.dvcklab.com`)
+      service: revo-api-service
+      middlewares:
+        - redirect-to-https
+      entryPoints:
+        - web
+    revo-api-https:
+      rule: Host(`revotrackerapi.dvcklab.com`)
+      service: revo-api-service
+      entryPoints:
+        - websecure
+      tls:
+        certResolver: letsencrypt
+  services:
+    revo-api-service:
+      loadBalancer:
+        servers:
+          - url: http://revo-prod-data:4111
+        passHostHeader: true

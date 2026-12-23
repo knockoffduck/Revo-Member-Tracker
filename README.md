@@ -13,14 +13,15 @@ A modern **Next.js 16** application designed to track live gym occupancy and his
     -   Secure authentication via **Better Auth** (email/password, backed by MySQL).
     -   Customizable gym preferences and favorite gyms.
 -   **Responsive Design**: Mobile-first UI with a polished dark mode toggle.
--   **Type Safety**: Full end-to-end type safety using PocketBase SDK and TypeScript.
+-   **Type Safety**: Full end-to-end TypeScript with PostgreSQL-backed data services.
 
 ## Tech Stack
 
 -   **Framework**: [Next.js 16](https://nextjs.org/) (App Router)
 -   **Runtime**: [Bun](https://bun.sh/)
--   **App Database**: [PocketBase](https://pocketbase.io/) (gym + announcement data)
--   **Authentication**: [Better Auth](https://www.better-auth.com/) (user accounts in MySQL via [Drizzle ORM](https://orm.drizzle.team/))
+-   **Database**: [PostgreSQL](https://www.postgresql.org/) (gyms, readings, trends, announcements and Better Auth accounts)
+-   **Data service**: Bun/Hono in [`../api`](../api) scrapes Revo and serves the tracker API
+-   **Authentication**: [Better Auth](https://www.better-auth.com/) with Drizzle ORM
 -   **Styling**: [Tailwind CSS](https://tailwindcss.com/)
 -   **UI Components**: [shadcn/ui](https://ui.shadcn.com/) (Radix Primitives)
 -   **Icons**: [Lucide React](https://lucide.dev/)
@@ -30,12 +31,12 @@ A modern **Next.js 16** application designed to track live gym occupancy and his
 ```
 ├── app/                  # Next.js App Router directory
 │   ├── components/       # App-specific components (e.g., Header)
-│   ├── db/               # PocketBase client configuration
+│   ├── db/               # PostgreSQL / Drizzle auth configuration
 │   ├── layout.tsx        # Root layout with providers
 │   └── globals.css       # Global styles and Tailwind directives
 ├── components/           # Shared UI components (shadcn/ui)
 │   └── ui/               # Primitives (buttons, inputs, etc.)
-├── lib/                  # Utility functions and PocketBase helpers
+├── lib/                  # Utility functions and PostgreSQL tracker helpers
 ├── public/               # Static assets
 └── ...config files       # Configs for Tailwind, Next.js, Bun, etc.
 ```
@@ -51,7 +52,7 @@ The project follows a custom design system detailed in the [Design Guide](design
 
 ### Prerequisites
 - [Bun](https://bun.sh/) 1.4.5 and Node.js 26
-- MySQL Database
+- PostgreSQL 18 (running via the revo-solid Compose stack)
 
 ### Installation
 
@@ -69,18 +70,14 @@ The project follows a custom design system detailed in the [Design Guide](design
 3. **Set up environment variables**:
    Create a `.env` file in the root directory:
    ```env
-   NEXT_PUBLIC_POCKETBASE_URL="https://pb.dvcklab.work"
-   POCKETBASE_URL="https://pb.dvcklab.work"
-   POCKETBASE_ADMIN_EMAIL="admin@example.com"
-   POCKETBASE_ADMIN_PASSWORD="your-admin-password"
-   # Better Auth + MySQL (user accounts)
-   DATABASE_URL="mysql://user:password@localhost:3306/revo"
+   # PostgreSQL (tracker data and Better Auth accounts)
+   DATABASE_URL="postgresql://revo:password@localhost:5432/revo"
    BETTER_AUTH_SECRET="generate-a-long-random-secret"
    BETTER_AUTH_URL="http://localhost:3000"
    NEXT_PUBLIC_BASE_URL="http://localhost:3000"
    NEXT_PUBLIC_ADMIN_API_URL="http://localhost:3001"
    ADMIN_API_TOKEN=""
-   ADMIN_API_URLS="http://localhost:3001"
+   ADMIN_API_URLS="http://data:4111,https://revotrackerapi.dvcklab.com"
    ```
 
 ### Running the App
@@ -99,22 +96,22 @@ The project follows a custom design system detailed in the [Design Guide](design
 
 ## Database Schema
 
-The app uses a **hybrid data architecture**:
+Everything lives in **PostgreSQL 18**:
 
--   **PocketBase** stores the gym/announcement data. Key collections:
-    -   `Revo_Gyms`: metadata for each gym location (size, address, etc.).
-    -   `Revo_Gym_Count`: snapshot data for occupancy and ratios.
-    -   `announcements`: published site updates.
--   **MySQL** (via Drizzle ORM) stores Better Auth user-account tables: `user`,
-    `session`, `account`, and `verification`. The `user` table also carries
-    `gym_preferences` and an `isAdmin` flag. The MySQL schema is managed
-    externally (there is no `drizzle/` migrations directory in this repo).
+-   `tracker_gym`: gym metadata (size, address, timezone, squat racks, etc.).
+-   `tracker_reading`: five-minute occupancy readings.
+-   `tracker_snapshot`: latest snapshot payload and derived rolling hours.
+-   `tracker_trends`: seven-day, 96-slot popular-times schedules.
+-   `tracker_announcement`: published site updates.
+-   `tracker_state`: cached directory data, scrape history and audit reports.
+-   `user`, `session`, `account`, `verification`: Better Auth tables. The `user`
+    table also carries `gym_preferences` and an `isAdmin` flag.
 
 ## API Endpoints
 
 The Next.js app exposes a small set of routes:
 
--   `GET /api/db/gyminfo` — returns all gym metadata from PocketBase.
+-   `GET /api/db/gyminfo` — returns all gym metadata from PostgreSQL.
 -   `GET /api/account/gym-preferences` — returns the signed-in user's gym preferences.
 -   `ANY /api/auth/[...all]` — Better Auth handler (sign up/in/out, session).
 -   `GET|POST /api/admin/proxy` — admin-only reverse proxy to the external stats
@@ -123,7 +120,7 @@ The Next.js app exposes a small set of routes:
 > Note: `/api/gyms/stats/update` and `/api/gyms/stats/latest` (referenced in the
 > admin diagnostics UI) are **not** Next.js routes. They are paths on the
 > external stats API, reached at runtime through `/api/admin/proxy?path=/gyms/stats/...`.
-> Historical trend data is fetched from `https://revotrackerapi.dvcklab.com/gyms/trends`.
+> Historical trend data is fetched from the consolidated data service (`TRACKER_API_URL`, normally `http://data:4111`).
 
 ## App Previews
 

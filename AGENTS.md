@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Repo: Revo Member Tracker (Next.js 15 + Bun; PocketBase for gym/announcement data, Better Auth + MySQL via drizzle for user accounts).
+Repo: Revo Member Tracker (Next.js 16 + Astro/Solid + Bun; PostgreSQL for tracker data, announcements and Better Auth accounts).
 Hosted at `revotracker.dvcklab.com`. See `README.md` for product/feature overview and `ADMIN_DASHBOARD.md` for the admin UI.
 
 ## Quick start
@@ -15,16 +15,16 @@ bun run lint             # next lint (no separate typecheck script)
 bunx tsx scripts/seed-announcement.ts   # seeds one published announcement
 ```
 
-Database: PocketBase at `https://pb.dvcklab.work` (per `.env`). There is **no test framework, no CI, and no `typecheck` script**. For a real typecheck use `bunx tsc --noEmit`. `bun run lint` runs `next lint` only.
+Database: PostgreSQL via `DATABASE_URL` (`lib/server/tracker-db.ts`). `bun run typecheck` and `bun run test` exist; CI runs both.
 
 ## Repo layout (entrypoints that matter)
 
 - `app/` — Next.js App Router.
   - `app/page.tsx` — landing redirect/list; `app/gyms/page.tsx` — gym list (server component, calls `lib/fetchData.ts:109 getGyms`).
   - `app/api/admin/proxy/route.ts` — admin-only reverse proxy; allowlists upstream via `ADMIN_API_URLS` / `NEXT_PUBLIC_ADMIN_API_URL` and forwards `ADMIN_API_TOKEN` as a Bearer header.
-  - `app/api/db/gyminfo/route.ts` and `app/api/account/gym-preferences/route.ts` — direct PocketBase-backed reads.
+  - `app/api/db/gyminfo/route.ts` and `app/api/account/gym-preferences/route.ts` — PostgreSQL / data-service reads.
   - `app/admin/*` — admin pages (diagnostics, logs, reports, gyms, users). `app/admin/layout.tsx:8` has a **dev-mode admin bypass** that always returns `true` for `isAdmin` when `NODE_ENV !== "production"` — keep that in mind when testing.
-    - `app/admin/gyms/*` — gyms CRUD backed by the **PocketBase** `Revo_Gyms` collection. `page.tsx` is a server component doing the list query from `searchParams` (q/sort/order/limit/offset); `GymsTable.tsx` is the client UI (search/sort/pagination via URL + create/edit/delete dialogs calling server actions); `actions.ts` (`createGym`/`updateGym`/`deleteGym`) is `"use server"`, Zod-validated, gated by `requireAdminSession()`.
+    - `app/admin/gyms/*` — gyms CRUD backed by the PostgreSQL `tracker_gym` table. `page.tsx` is a server component doing the list query from `searchParams` (q/sort/order/limit/offset); `GymsTable.tsx` is the client UI (search/sort/pagination via URL + create/edit/delete dialogs calling server actions); `actions.ts` (`createGym`/`updateGym`/`deleteGym`) is `"use server"`, Zod-validated, gated by `requireAdminSession()`.
 - `app/db/database.ts` — drizzle/mysql2 pool (server-side, auth DB only).
 - `app/db/schema.ts` — drizzle schema for the Better Auth MySQL tables (user/session/account/verification).
 - `app/api/auth/[...all]/route.ts` — Better Auth handler.
@@ -32,21 +32,20 @@ Database: PocketBase at `https://pb.dvcklab.work` (per `.env`). There is **no te
 - `lib/auth-client.ts` — Better Auth react client (`createAuthClient`).
 - `lib/current-user.ts` — server-side `getSession()`/`getCurrentUser()` helpers (Better Auth + `headers()`).
 - `lib/authz.ts` — `getSessionOrThrow()`, `requireAdminSession()` for server actions/route handlers.
-- `lib/server/pocketbase.ts` — server-side PocketBase helpers: admin auth (cached token), public client factory.
+- `lib/server/tracker-db.ts` — server-side PostgreSQL helpers for gyms, announcements, snapshots and readings.
 - `lib/security.ts` — in-process `Map`-backed rate limiter keyed by `${key}:${ip}`. Per-instance only — does not share state across containers/workers.
 - `lib/updates.ts` — announcements CRUD (used by `/updates` and `/admin/users`).
-- `lib/fetchData.ts` — gym DB reads via PocketBase + cached fetch from `https://revotrackerapi.dvcklab.com/gyms/trends`.
+- `lib/fetchData.ts` — gym reads from the data service with PostgreSQL fallback.
 - `components/ui/` — shadcn/ui primitives (new-york style, neutral base, `components.json`).
 - `app/components/` — app-level shared (Header, Footer, theme provider, toaster, mobile nav).
 - `data/*.json` — committed gym snapshots, written by `lib/filewriter.ts` (`saveToFile`). Not gitignored.
-- `scripts/seed-announcement.ts` — one-off insert into PocketBase.
-- `scripts/migrate-users-to-pocketbase.ts` — migrate legacy `user` collection records into PocketBase's built-in `users` auth collection.
+- `scripts/seed-announcement.ts` — one-off insert into `tracker_announcement`.
 
 Path alias: `@/*` → repo root (`tsconfig.json`).
 
 ## Gotchas an agent will hit
 
-- **Hybrid data architecture.** Gym/announcement data lives in PocketBase (`lib/server/pocketbase.ts`, admin token cached in-process). User accounts live in MySQL via Better Auth + drizzle (`app/db/schema.ts`). There is no `drizzle/` migrations dir and no top-level `auth-schema.ts` — the MySQL schema is managed externally.
+- **PostgreSQL data architecture.** Gym, reading, trend and announcement data live in `tracker_*` tables queried through `lib/server/tracker-db.ts`; user accounts live in Better Auth tables in the same PostgreSQL database (`app/db/schema.ts`). Schema SQL lives in `lib/server/tracker-db.ts`'s consumer side and `../api/migration/schema.sql`.
 - **Auth is Better Auth** (email/password), served at `/api/auth/[...all]`. Session user has `isAdmin` + `gymPreferences` additional fields (see `lib/current-user.ts`).
 - **CSP in `next.config.mjs` is strict.** `connect-src` is allowlisted to `https://pb.dvcklab.work`, `http://localhost:3001`, `https://revotrackerapi.dvcklab.com`, and Google Analytics hosts. Adding a new external fetch will be blocked until you add the origin to the `cspDirectives` array.
 - **Middleware** (`middleware.ts`) forces HTTPS for non-localhost in production only, via `x-forwarded-proto`.
@@ -64,7 +63,7 @@ Path alias: `@/*` → repo root (`tsconfig.json`).
 
 - Server actions live next to the route (`app/<area>/actions.ts`) and are marked `"use server"`.
 - Zod validates every server-action input; reuse the schemas already defined next to the action.
-- Drizzle is used only for the auth MySQL DB (see `lib/current-user.ts` for the query pattern); all gym/announcement reads go through the PocketBase SDK.
+- Drizzle is used for the auth PostgreSQL DB; gym/announcement helpers use the `pg` pool in `lib/server/tracker-db.ts`.
 - shadcn/ui: add new primitives via the standard CLI; `components.json` already wires up aliases.
 - Styling: utility-first Tailwind + HSL semantic tokens. Never use raw hex in components — pick a token like `bg-primary`/`text-muted-foreground`.
 - Icons: `lucide-react` (see `app/components/Header.tsx` for usage).

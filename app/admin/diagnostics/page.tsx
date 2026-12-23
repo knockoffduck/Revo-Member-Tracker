@@ -11,19 +11,6 @@ import { useApiCall } from "../components/use-api-call";
 
 const SCRIPTS: ScriptDef[] = [
 	{
-		id: "generate-cookies",
-		title: "Generate Cookies",
-		description: "Runs Scraper/generate_cookies.ts to refresh the rotating cookie jar (10 PHP-serialized member cookies).",
-		endpoint: "/admin/scripts/generate-cookies",
-		confirmRequired: true,
-	},
-	{
-		id: "test-cookies",
-		title: "Test Cookies",
-		description: "Validates each cookie via a different proxy against the club-counter endpoint. Reports which are broken.",
-		endpoint: "/admin/scripts/test-cookies",
-	},
-	{
 		id: "audit",
 		title: "Stat Audit (dropout repair)",
 		description: "Detects suspicious zero-occupancy readings and repairs them via interpolation or trend-based estimation.",

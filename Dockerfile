@@ -29,20 +29,8 @@ ENV NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
 ARG NEXT_PUBLIC_ADMIN_API_URL
 ENV NEXT_PUBLIC_ADMIN_API_URL=${NEXT_PUBLIC_ADMIN_API_URL}
 
-ARG NEXT_PUBLIC_POCKETBASE_URL
-ENV NEXT_PUBLIC_POCKETBASE_URL=${NEXT_PUBLIC_POCKETBASE_URL}
-
 # Server-side vars: needed at build only so static prerendering doesn't crash.
 # Real values are injected at runtime by the orchestrator.
-ARG POCKETBASE_URL=http://localhost:8090
-ENV POCKETBASE_URL=${POCKETBASE_URL}
-
-ARG POCKETBASE_ADMIN_EMAIL=build@placeholder.local
-ENV POCKETBASE_ADMIN_EMAIL=${POCKETBASE_ADMIN_EMAIL}
-
-ARG POCKETBASE_ADMIN_PASSWORD=placeholder
-ENV POCKETBASE_ADMIN_PASSWORD=${POCKETBASE_ADMIN_PASSWORD}
-
 ARG DATABASE_URL=postgresql://build:build@localhost:5432/build
 ENV DATABASE_URL=${DATABASE_URL}
 
@@ -57,7 +45,7 @@ RUN --mount=type=cache,target=/app/.next/cache \
     bun run build
 
 # --- Stage 3: minimal runtime image ---
-FROM node:26.15.0-alpine AS runner
+FROM node:26.15.1-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

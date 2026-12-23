@@ -10,7 +10,7 @@ The regional map reads a local Geofabrik Shortbread 1.0 MBTiles archive through 
 
 The Next.js service handles Better Auth, account management, admin, updates, informational pages, support and Next client navigation during the transition. Account tables use PostgreSQL and Drizzle. Caddy preserves the public host. The Astro server asks the account service for preferences only when a session cookie exists. HTML stays out of the service worker cache.
 
-The Bun/Hono service serves snapshots, completed local-hour averages, historical dates and trends from PostgreSQL. The importer reads the existing tracker API and PocketBase. Point it at local services or at the existing production endpoints; both are read-only along this path. Compose does not provision the original scraper or PocketBase. Only the gateway publishes a host port. No Cloudflare service or CDN is required.
+The consolidated Bun/Hono service scrapes Revo directly, stores gyms, readings, trends, announcements and scrape state in PostgreSQL, and serves snapshots, completed local-hour averages, historical dates, trends and admin diagnostics. PocketBase and the old separate tracker API are no longer required. Only the gateway publishes a host port. No Cloudflare service or CDN is required.
 
 ## Start a new rehearsal
 
@@ -25,17 +25,15 @@ docker compose --env-file .env.solid -f compose.solid.yml up -d --wait postgres
 
 `fetch-streets.mjs` pins the Geofabrik ETag before downloading, resumes only ranges from that exact version, restarts if the archive changes and runs a SQLite integrity check before moving the file into `.local-maps/australia.mbtiles`. Rerunning it is safe and skips the download once the archive is complete. Set `AUSTRALIA_MBTILES` if the file lives elsewhere. The data is © OpenStreetMap contributors, licensed under ODbL 1.0, and is published by Geofabrik.
 
-Set SOURCE_API and SOURCE_PB in .env.solid to the ingestion and PocketBase URLs reachable from the container network. The example file uses the existing production endpoints so a preview stays current without writing anything upstream. To use local services instead, set host.docker.internal on ports 3001 and 8090; a server bound exclusively to host loopback then needs a private network connection to the containers. Confirm the addresses before enabling ingestion. Do not expose the database or admin ports publicly.
+Set the scraping credentials, proxy and `ADMIN_TOKEN` in `.env.solid` (see `.env.solid.example`). The data service writes directly to PostgreSQL and starts its own five-minute scrape scheduler. Do not expose the database or admin ports publicly.
 
 ```sh
-docker compose --env-file .env.solid -f compose.solid.yml run --rm sync bun migration/sync.ts
-docker compose --env-file .env.solid -f compose.solid.yml run --rm sync bun migration/sync.ts backfill 2
-docker compose --env-file .env.solid -f compose.solid.yml -f compose.streets.yml --profile ingest up -d
+docker compose --env-file .env.solid -f compose.solid.yml up -d --build
 ```
 
 For a preview reachable over Tailscale and the LAN, add `-f compose.lan.yml` and set `TAILSCALE_IP` and `LAN_IP` in .env.solid. That overlay publishes the gateway on those two interfaces and adds both origins to the account service's trusted list. Keep the gateway on loopback only for a machine-local rehearsal.
 
-The sample imports two rolling days. Increase the day count for a complete import and repeat overlapping ranges after interruptions. The worker checks snapshots every minute and refreshes trends hourly. It can miss intermediate readings during downtime. Reconcile by gym and timestamp against PocketBase before cutover. The basic stack without the ingest profile can serve a frozen rehearsal copy.
+The data service scrapes immediately on startup and then every five minutes, enriches gym metadata every two days, refreshes trends hourly and archives readings older than 90 days weekly. Use the admin diagnostics endpoints or `/gyms/stats/update` and `/gyms/trends/generate` for manual runs.
 
 Open http://localhost:4120, or the Tailscale/LAN address from compose.lan.yml. Without compose.streets.yml the map falls back to the bundled Natural Earth outline and approximate suburb labels. The older raster route still works through TILE_DIR plus LOCAL_TILES=true for an XYZ PNG dataset, but the vector archive is the intended local street layer. Optional legacy features also need PocketBase admin configuration, ADMIN_API_TOKEN and RESEND_API_KEY.
 

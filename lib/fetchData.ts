@@ -9,8 +9,13 @@ import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
-import { createPublicPb } from "@/lib/server/pocketbase";
-import type PocketBase from "pocketbase";
+import {
+    findTrackerGymByName,
+    getAllTrackerTrends,
+    getLatestSnapshotFromDb,
+    getTrackerDayRows,
+    getTrackerReadingRowsForGyms,
+} from "@/lib/server/tracker-db";
 import { getCurrentUser } from "@/lib/current-user";
 import { calculateDistance, getPostcodeCoordinates } from "./postcodeData";
 import { unstable_cache } from "next/cache";
@@ -30,19 +35,7 @@ const DATE_FORMAT = "YYYY-MM-DD";
 const isValidDateParam = (value?: string) =>
     !!value && dayjs(value, DATE_FORMAT, true).isValid();
 
-/**
- * Builds a parameterized PocketBase filter matching any of the given values for
- * a field, e.g. `(id={:v0} || id={:v1})`. Values are auto-escaped by pb.filter,
- * so this is safe for user-controlled input (unlike manual string escaping).
- */
-const buildInFilter = (pb: PocketBase, field: string, values: string[]): string => {
-    const params: Record<string, string> = {};
-    const clauses = values.map((value, i) => {
-        params[`v${i}`] = value;
-        return `${field}={:v${i}}`;
-    });
-    return pb.filter(`(${clauses.join(" || ")})`, params);
-};
+const trackerApi = process.env.TRACKER_API_URL ?? process.env.DATA_API ?? "http://data:4111";
 
 export const resolveGymDate = (timezone: string, date?: string) => {
     const todayInGymTz = dayjs().tz(timezone).startOf("day");
@@ -140,12 +133,20 @@ const GYM_META_TTL_MS = 5 * 60 * 1000;
 let gymMetaCache = readCache<GymMeta | null>(512);
 
 const fetchGymMeta = (gymName: string) => gymMetaCache(gymName, GYM_META_TTL_MS, async () => {
-    const pb = createPublicPb();
-    const result = await pb.collection("Revo_Gyms").getList(1, 1, {
-        filter: pb.filter("name={:name}", { name: gymName }), skipTotal: true,
+    const gym = await findTrackerGymByName(gymName);
+    if (!gym) return null;
+    return mapGymMeta({
+        id: gym.id,
+        name: gym.name,
+        timezone: gym.timezone,
+        address: gym.address,
+        postcode: gym.postcode,
+        state: gym.state,
+        area_size: gym.area_size,
+        latitude: gym.latitude,
+        longitude: gym.longitude,
+        Squat_Racks: gym.Squat_Racks,
     });
-
-    return result.items[0] ? mapGymMeta(result.items[0]) : null;
 });
 
 export const getGymMeta = async (gymName: string): Promise<GymMeta | null> => {
@@ -188,9 +189,7 @@ function mapSnapshot(latestTimestamp: string, latestRecords: PbRecord[], gyms: P
 
 let bypassSnapshot = false;
 async function fetchSnapshot(): Promise<Snapshot> {
-    const source = process.env.POCKETBASE_URL ?? process.env.NEXT_PUBLIC_POCKETBASE_URL;
-    // A custom PocketBase must never silently read another installation's snapshot.
-    if (!bypassSnapshot && (process.env.TRACKER_API_URL || !source || source === "https://pb.dvcklab.work")) {
+    if (!bypassSnapshot) {
         try {
             const response = await fetch(`${trackerApi}/gyms/snapshot`, {
                 cache: "no-store", signal: AbortSignal.timeout(1500),
@@ -205,24 +204,14 @@ async function fetchSnapshot(): Promise<Snapshot> {
                     return result;
                 }
             }
-        } catch { /* Older deployments and outages use the direct read below. */ }
+        } catch { /* Direct database read below. */ }
     }
     bypassSnapshot = false;
-    const pb = createPublicPb();
-    const counts = pb.collection("Revo_Gym_Count");
-    const [records, gyms] = await Promise.all([
-        counts.getList(1, 1, { sort: "-created", skipTotal: true, fields: "created" })
-            .then(page => {
-                const timestamp = page.items[0]?.created;
-                if (!timestamp) throw new Error("No entries found in the database");
-                return counts.getFullList<PbRecord>({
-                    filter: pb.filter("created={:timestamp}", { timestamp }), batch: 200,
-                });
-            }),
-        pb.collection("Revo_Gyms").getFullList({ filter: "active=true", batch: 200 }),
-    ]);
-    if (!records.length) throw new Error("Empty snapshot");
-    return mapSnapshot(String(records[0].created), records, gyms);
+    const latest = await getLatestSnapshotFromDb();
+    if (!latest) throw new Error("No entries found in the database");
+    const timestamp = latest.payload.timestamp ?? latest.timestamp;
+    if (!latest.payload.records?.length) throw new Error("Empty snapshot");
+    return mapSnapshot(String(timestamp), latest.payload.records, latest.payload.gyms);
 }
 
 const getLatestSnapshot = async (): Promise<Snapshot> => {
@@ -259,7 +248,6 @@ const getLatestSnapshot = async (): Promise<Snapshot> => {
 /** Minutes without a new reading before the site stops calling the numbers live. */
 export const STALE_AFTER_MINUTES = Number(process.env.STALE_AFTER_MINUTES ?? 20);
 
-const trackerApi = process.env.TRACKER_API_URL ?? "https://revotrackerapi.dvcklab.com";
 
 export type UpstreamStatus = {
     /** False when the portal is unreachable or no longer serves the counter. */
@@ -359,14 +347,12 @@ export const getGyms = async (
 
 async function dayRows(meta: GymMeta, date?: string, fields?: string) {
     const { selectedDay } = resolveGymDate(meta.timezone || "Australia/Perth", date);
-    const pb = createPublicPb();
-    const start = selectedDay.startOf("day").utc().format("YYYY-MM-DD HH:mm:ss[Z]");
-    const end = selectedDay.endOf("day").utc().format("YYYY-MM-DD HH:mm:ss[Z]");
-    return pb.collection("Revo_Gym_Count").getFullList<PbRecord>({
-        filter: pb.filter("gym_id={:gymId} && created>={:start} && created<={:end}",
-            { gymId: meta.id, start, end }),
-        fields, sort: "created", batch: 500,
-    });
+    return getTrackerDayRows(
+        meta.id,
+        selectedDay.format(DATE_FORMAT),
+        meta.timezone || "Australia/Perth",
+        fields ?? "",
+    );
 }
 
 export async function getGymStats(gymName: string, date?: string, gymMeta?: GymMeta | null) {
@@ -431,7 +417,7 @@ export const getAllTrends = async (): Promise<Record<string, GymTrend[]>> => {
         if (!trendsCachePromise) {
             trendsCachePromise = (async () => {
                 const startedAt = performance.now();
-                const response = await fetch("https://revotrackerapi.dvcklab.com/gyms/trends", {
+                const response = await fetch(`${trackerApi}/gyms/trends`, {
                     signal: AbortSignal.timeout(8000),
                     cache: "no-store",
                 });
@@ -462,6 +448,14 @@ export const getAllTrends = async (): Promise<Record<string, GymTrend[]>> => {
         return await trendsCachePromise;
     } catch (error) {
         console.error("Error fetching all trends:", error);
+        try {
+            const fallback = await getAllTrackerTrends();
+            if (Object.keys(fallback).length) {
+                return fallback as Record<string, GymTrend[]>;
+            }
+        } catch {
+            // ignore direct database fallback failure
+        }
         return {};
     }
 }
@@ -749,7 +743,7 @@ export const getNearbyGymsByPostcode = async (
 };
 
 /**
- * Drops every in-process data cache so the next render reads PocketBase again.
+ * Drops every in-process data cache so the next render reads PostgreSQL again.
  *
  * The manual refresh button needs this: the snapshot is cached for 60 seconds,
  * so a refresh inside that window would re-render the identical numbers and
@@ -795,7 +789,6 @@ export async function replayHistory(ids: string[], end: string, zone: string, ro
 
 // Only completed local hours are cached. The current reading comes from the snapshot.
 const rawReplayHistory = unstable_cache(async (ids: string[], end: string, zone: string, lastHour: boolean) => {
-    const pb = createPublicPb();
     const until = dayjs.utc(end).tz(zone);
     const start = lastHour ? until.subtract(1, "hour") : until.startOf("day");
     const hours = until.hour();
@@ -803,15 +796,11 @@ const rawReplayHistory = unstable_cache(async (ids: string[], end: string, zone:
         count: 0, samples: 0, percentage: 0, percentages: 0,
     })));
     if (hours && ids.length) {
-        const rows = await pb.collection("Revo_Gym_Count").getFullList<{
-            gym_id: string; created: string; count: number; percentage: number | null
-        }>({
-            fields: "gym_id,created,count,percentage",
-            filter: buildInFilter(pb, "gym_id", ids) + pb.filter(" && created>={:start} && created<{:end}", {
-                start: start.utc().format("YYYY-MM-DD HH:mm:ss[Z]"), end,
-            }),
-            batch: 1000,
-        });
+        const rows = await getTrackerReadingRowsForGyms(
+            ids,
+            start.utc().toISOString(),
+            dayjs.utc(end).toISOString(),
+        );
         const indices = new Map(ids.map((id, index) => [id, index]));
         // Bucket by wall time so the spring DST gap stays empty and repeated hours merge.
         const clock = new Intl.DateTimeFormat("en-GB", {timeZone:zone,hour:"2-digit",hourCycle:"h23"});

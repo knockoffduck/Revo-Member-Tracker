@@ -24,7 +24,6 @@ jobs:
           BETTER_AUTH_SECRET: build-time-placeholder-secret-not-used-at-runtime
           BETTER_AUTH_URL: http://localhost:3000
           DATABASE_URL: postgresql://build:build@localhost:5432/build
-          POCKETBASE_URL: http://127.0.0.1:1
           NEXT_PUBLIC_BASE_URL: http://localhost:3000
       - run: node scripts/test-streaming.mjs
   solid:

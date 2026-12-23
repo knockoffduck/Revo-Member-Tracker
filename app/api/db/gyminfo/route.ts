@@ -1,14 +1,10 @@
-import { createAdminPb } from "@/lib/server/pocketbase";
+import { allTrackerGyms } from "@/lib/server/tracker-db";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-	const pb = await createAdminPb();
-	const data = await pb.collection("Revo_Gyms").getFullList({
-		sort: "name",
-		batch: 200,
-	});
+	const data = await allTrackerGyms();
 	if (data.length === 0) {
 		return NextResponse.json({
 			success: false,

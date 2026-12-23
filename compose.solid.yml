@@ -35,33 +35,29 @@ services:
       REVO_PG: *db
       NODE_ENV: production
       BIND_HOST: 0.0.0.0
-  sync:
-    profiles: [ingest]
-    <<: [*service, *source]
-    image: revo-solid-data
-    command: ["bun","migration/sync.ts","watch"]
-    environment:
-      REVO_PG: *db
-      SOURCE_API: ${SOURCE_API:-http://host.docker.internal:3001}
-      SOURCE_PB: ${SOURCE_PB:-http://host.docker.internal:8090}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-1}
+      SCRAPE_EMAIL: ${SCRAPE_EMAIL:-}
+      SCRAPE_PASSWORD: ${SCRAPE_PASSWORD:-}
+      DOMAIN_NAME: ${DOMAIN_NAME:-}
+      PROXY_PORT: ${PROXY_PORT:-}
+      PROXY_USERNAME: ${PROXY_USERNAME:-}
+      PROXY_PASSWORD: ${PROXY_PASSWORD:-}
+      PROXY_INSECURE_TLS: ${PROXY_INSECURE_TLS:-}
   accounts:
     <<: [*service, *source]
     build:
       context: .
       args:
         NEXT_PUBLIC_BASE_URL: ${ORIGIN:-http://localhost:4120}
-        NEXT_PUBLIC_POCKETBASE_URL: /pb
     environment:
       DATABASE_URL: *db
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set an independent random secret}
       BETTER_AUTH_URL: ${ORIGIN:-http://localhost:4120}
       DATA_API: http://data:4111
-      TRACKER_API_URL: ${SOURCE_API:-http://host.docker.internal:3001}
-      POCKETBASE_URL: ${SOURCE_PB:-http://host.docker.internal:8090}
-      POCKETBASE_ADMIN_EMAIL: ${POCKETBASE_ADMIN_EMAIL:-}
-      POCKETBASE_ADMIN_PASSWORD: ${POCKETBASE_ADMIN_PASSWORD:-}
-      ADMIN_API_URLS: ${SOURCE_API:-http://host.docker.internal:3001}
-      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-}
+      TRACKER_API_URL: http://data:4111
+      ADMIN_API_URLS: http://data:4111,https://revotrackerapi.dvcklab.com
+      ADMIN_API_TOKEN: ${ADMIN_TOKEN:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
   web:
     build:

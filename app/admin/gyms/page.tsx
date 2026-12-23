@@ -1,4 +1,4 @@
-import { createAdminPb } from "@/lib/server/pocketbase";
+import { listTrackerGymsAdmin } from "@/lib/server/tracker-db";
 import GymsTable, { GymAdminRow, SortKey } from "./GymsTable";
 
 export const dynamic = "force-dynamic";
@@ -20,34 +20,15 @@ export default async function GymsAdminPage(props: {
 	const sort: SortKey = SORT_KEYS.includes(sortRaw) ? sortRaw : "name";
 	const order = sp?.order === "desc" ? "desc" : "asc";
 	const limit = Math.min(Math.max(Number(sp?.limit ?? 25) || 25, 1), 100);
-	const page = Math.floor(Math.max(Number(sp?.offset ?? 0) || 0, 0) / limit) + 1;
-
-	const sortFieldMap: Record<SortKey, string> = {
-		name: "name",
-		state: "state",
-		areaSize: "area_size",
-		postcode: "postcode",
-		squatRacks: "Squat_Racks",
-		active: "active",
-		lastUpdated: "last_updated",
-	};
+	const offset = Math.max(Number(sp?.offset ?? 0) || 0, 0);
 
 	let total = 0;
 	let gyms: GymAdminRow[] = [];
 	let loadError: string | null = null;
 
 	try {
-		const pb = await createAdminPb();
-		// pb.filter() escapes quotes for PocketBase's filter syntax, which has no
-		// backslash escape — a "\" in the term would leave the string unterminated.
-		const term = q.replace(/\\/g, "");
-		const filter = term ? pb.filter("(name~{:q} || state~{:q} || address~{:q})", { q: term }) : undefined;
-		const result = await pb.collection("Revo_Gyms").getList(page, limit, {
-			filter,
-			sort: `${order === "desc" ? "-" : "+"}${sortFieldMap[sort]}`,
-		});
-
-		total = result.totalItems;
+		const result = await listTrackerGymsAdmin({ q, sort, order, limit, offset });
+		total = result.total;
 		gyms = result.items.map((r) => ({
 			id: r.id,
 			name: r.name,
@@ -82,7 +63,7 @@ export default async function GymsAdminPage(props: {
 			) : (
 				<GymsTable
 					gyms={gyms}
-					pagination={{ limit, offset: (page - 1) * limit, total }}
+					pagination={{ limit, offset, total }}
 					search={{ q, sort, order }}
 				/>
 			)}

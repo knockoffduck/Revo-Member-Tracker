@@ -1,6 +1,10 @@
 "use server";
 
-import { createAdminPb, createPublicPb } from "@/lib/server/pocketbase";
+import {
+	createAnnouncementDb,
+	getAllAnnouncementsFromDb,
+	getPublishedAnnouncements,
+} from "@/lib/server/tracker-db";
 import { requireAdminSession } from "@/lib/authz";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -14,14 +18,7 @@ const announcementSchema = z.object({
 
 export async function getAnnouncements() {
 	try {
-		const pb = createPublicPb();
-		const updates = await pb.collection("announcements").getFullList({
-			filter: "status='published'",
-			sort: "-published_at",
-			batch: 100,
-		});
-
-		return updates;
+		return await getPublishedAnnouncements();
 	} catch (error) {
 		console.error("Error fetching announcements:", error);
 		return [];
@@ -30,13 +27,7 @@ export async function getAnnouncements() {
 
 export async function getAllAnnouncements() {
 	try {
-		const pb = createPublicPb();
-		const updates = await pb.collection("announcements").getFullList({
-			sort: "-created_at",
-			batch: 100,
-		});
-
-		return updates;
+		return await getAllAnnouncementsFromDb();
 	} catch (error) {
 		console.error("Error fetching all announcements:", error);
 		return [];
@@ -58,22 +49,7 @@ export async function createAnnouncement(data: {
 
 	try {
 		const { title, content, category, status } = validationResult.data;
-		const slug = title
-			.toLowerCase()
-			.replace(/[^a-z0-9]+/g, "-")
-			.replace(/(^-|-$)+/g, "");
-
-		const pb = await createAdminPb();
-		await pb.collection("announcements").create({
-			title,
-			slug: `${slug}-${Date.now()}`,
-			content,
-			category,
-			status,
-			published_at: status === "published" ? new Date().toISOString() : null,
-			summary: `${content.slice(0, 150).trim()}...`,
-		});
-
+		await createAnnouncementDb({ title, content, category, status });
 		revalidatePath("/updates");
 		return { success: true };
 	} catch (error) {

@@ -39,8 +39,14 @@ async function proxyRequest(request: NextRequest) {
 		return NextResponse.json({ success: false, error: "Invalid base URL" }, { status: 400 });
 	}
 
+	// The old public API hostname is kept as a browser-facing alias for admin
+	// sessions, but requests are served by the consolidated data service.
+	const upstreamBaseUrl =
+		baseUrl === "https://revotrackerapi.dvcklab.com"
+			? normalizeBaseUrl(process.env.DATA_API ?? "http://data:4111")
+			: baseUrl;
 	const pathWithQuery = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
-	const targetUrl = new URL(pathWithQuery, `${baseUrl}/`);
+	const targetUrl = new URL(pathWithQuery, `${upstreamBaseUrl}/`);
 
 	// Forward any remaining query params except our proxy control params
 	for (const [key, value] of searchParams.entries()) {
@@ -49,7 +55,7 @@ async function proxyRequest(request: NextRequest) {
 		}
 	}
 
-	if (targetUrl.origin !== new URL(baseUrl).origin) {
+	if (targetUrl.origin !== new URL(upstreamBaseUrl).origin) {
 		return NextResponse.json({ success: false, error: "Invalid origin" }, { status: 400 });
 	}
 	if (/^\/admin\/users(?:\/|$)/.test(targetUrl.pathname)) {
