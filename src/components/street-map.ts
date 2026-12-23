@@ -4,8 +4,6 @@ import {
   PolygonSymbolizer,
   LineSymbolizer,
   CenteredTextSymbolizer,
-  LineLabelSymbolizer,
-  LineLabelPlacement,
   type Filter,
   type PaintRule,
   type LabelRule,
@@ -177,11 +175,21 @@ const labelRules: LabelRule[] = [
   },
   {
     dataLayer: "place_labels",
-    minzoom: 10,
-    filter: kinds("suburb", "neighbourhood", "quarter", "hamlet", "locality"),
+    minzoom: 12,
+    filter: kinds("suburb"),
     symbolizer: new CenteredTextSymbolizer({
       ...label,
       fontSize: 12,
+      fontWeight: 600,
+    }),
+  },
+  {
+    dataLayer: "place_labels",
+    minzoom: 14,
+    filter: kinds("neighbourhood", "quarter", "hamlet", "locality"),
+    symbolizer: new CenteredTextSymbolizer({
+      ...label,
+      fontSize: 11.5,
       fontWeight: 600,
     }),
   },
@@ -193,16 +201,6 @@ const labelRules: LabelRule[] = [
       fontSize: 12,
       fontStyle: "italic",
       fill: "hsl(210 55% 32%)",
-    }),
-  },
-  {
-    dataLayer: "street_labels",
-    minzoom: 11,
-    symbolizer: new LineLabelSymbolizer({
-      ...label,
-      fontSize: (z) => (z >= 15 ? 12 : 10.5),
-      position: LineLabelPlacement.Center,
-      repeatDistance: 300,
     }),
   },
   {
