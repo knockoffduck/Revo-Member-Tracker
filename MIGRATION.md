@@ -10,7 +10,7 @@ The regional map reads a local Geofabrik Shortbread 1.0 MBTiles archive through 
 
 The Astro/Solid web app now owns every page, including Better Auth, account management, admin, updates, informational pages and support. Account tables use PostgreSQL and Drizzle. Caddy proxies everything to the single Astro server; there is no Next.js account service. HTML stays out of the service worker cache.
 
-The consolidated Bun/Hono service scrapes Revo directly, stores gyms, readings, trends, announcements and scrape state in PostgreSQL, and serves snapshots, completed local-hour averages, historical dates, trends and admin diagnostics. PocketBase and the old separate tracker API are no longer required. Only the gateway publishes a host port. No Cloudflare service or CDN is required.
+The consolidated backend scrapes Revo directly, stores gyms, readings, trends, announcements and scrape state in PostgreSQL, and serves snapshots, completed local-hour averages, historical dates, trends and admin diagnostics. Its production entrypoint is the Blood service in the sibling `Revo-Tracker-API` repository (`revo-native:prod`): Blood handles routing, parsing, planning and calculations, while a C++17 adapter owns HTTP, libpq, libcurl and the scheduler. The Bun/TypeScript implementation remains in `../api/migration` for rollback. PocketBase and the old separate tracker API are no longer required. Only the gateway publishes a host port. No Cloudflare service or CDN is required.
 
 ## Start a new rehearsal
 

@@ -40,6 +40,10 @@ The initial source contained 2,163,620 readings across 86 gym IDs, including the
 
 The staged service passed the 16-route smoke check, mobile and desktop navigation, maps, chart and font checks, WebKit WA map navigation, foreground service worker registration and an anonymous access check. The old Next.js static files were retained during the service worker v7 to v8 transition; the new app uses service worker v9 and no longer needs them.
 
+## Blood backend
+
+The production `data` service in `deploy/oracle/compose.yml` runs the `revo-native:prod` image built from the sibling `Revo-Tracker-API` repository. It replaces the Bun/Hono PostgreSQL container while keeping the same PostgreSQL schema, `data.env` configuration and `revo-prod-data` network alias. The old `/opt/revo-astro-prod/data` directory and `Dockerfile.bun` remain as the rollback path.
+
 ## Next.js retirement
 
 The Astro/Solid app now handles auth, accounts, admin, updates, support and all pages. The production `deploy/oracle/compose.yml` and `deploy/oracle/Caddyfile` in this branch remove the `accounts` service and route every host path directly to the `web` service. The `accounts.env` file path remains mounted as the web service env file so existing production secrets stay in place. Rebuild the web bundle and update the mounted release on `oracle-vps` to finish the rollout; keep the previous bundle and database backups for rollback.
