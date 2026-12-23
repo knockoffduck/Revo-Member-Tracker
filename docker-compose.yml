@@ -32,7 +32,12 @@ services:
     command:
       - sh
       - -c
-      - "set -a; [ -f /run/revo.env ] && . /run/revo.env; set +a; exec node dist/server/entry.mjs"
+      - >-
+        set -a; [ -f /run/revo.env ] && . /run/revo.env; set +a;
+        export DATABASE_URL="$(printf '%s' "$DATABASE_URL" | sed 's/@postgres:5432/@revo-astro-prod-postgres-1:5432/')";
+        export DATA_API=http://revo-prod-data:4111 TRACKER_API_URL=http://revo-prod-data:4111;
+        export ADMIN_API_URLS="http://revo-prod-data:4111,https://revotrackerapi.dvcklab.com";
+        exec node dist/server/entry.mjs
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
