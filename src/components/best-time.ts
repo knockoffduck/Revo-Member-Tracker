@@ -62,35 +62,78 @@ function minutesToSlot(total: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-type ScoredWindow = TimeWindow;
+/**
+ * Minute-of-day per slot, cached by slots-array identity. Trend slot arrays
+ * are treated as immutable once fetched; a new array gets a fresh parse.
+ */
+const minutesCache = new WeakMap<TrendSlot[], number[]>();
+
+function slotMinutes(slots: TrendSlot[]): number[] {
+  let minutes = minutesCache.get(slots);
+  if (minutes === undefined) {
+    minutes = new Array<number>(slots.length);
+    for (let i = 0; i < slots.length; i += 1) {
+      minutes[i] = slotToMinutes(slots[i].time);
+    }
+    minutesCache.set(slots, minutes);
+  }
+  return minutes;
+}
+
+type ScoredWindows = { windows: TimeWindow[]; starts: number[] };
+
+/**
+ * Scored windows cached by slots-array identity, along with each window's
+ * start minute. Callers reuse the same weekday array across the verdict,
+ * week outlook and day detail, so parsing/sorting happens once per array.
+ */
+const scoredWindowsCache = new WeakMap<TrendSlot[], ScoredWindows>();
 
 /** Every contiguous one-hour window whose slots all carry enough samples. */
-function scoredWindows(slots: TrendSlot[]): ScoredWindow[] {
-  const usable = slots
-    .filter((slot) => slot.sampleCount >= MIN_SAMPLE_COUNT)
-    .sort((a, b) => slotToMinutes(a.time) - slotToMinutes(b.time));
+function scoredWindows(slots: TrendSlot[]): ScoredWindows {
+  const cached = scoredWindowsCache.get(slots);
+  if (cached !== undefined) return cached;
 
-  const windows: ScoredWindow[] = [];
-  for (let i = 0; i + WINDOW_SLOTS <= usable.length; i += 1) {
-    const slice = usable.slice(i, i + WINDOW_SLOTS);
-    const startMinutes = slotToMinutes(slice[0].time);
-    const contiguous = slice.every(
-      (slot, index) =>
-        slotToMinutes(slot.time) === startMinutes + index * SLOT_MINUTES,
-    );
-    if (!contiguous) continue;
-    const average =
-      slice.reduce((total, slot) => total + slot.average, 0) / WINDOW_SLOTS;
-    const sampleCount =
-      slice.reduce((total, slot) => total + slot.sampleCount, 0) / WINDOW_SLOTS;
-    windows.push({
-      start: slice[0].time,
-      end: minutesToSlot(startMinutes + WINDOW_SLOTS * SLOT_MINUTES),
-      average: Math.round(average),
-      sampleCount: Math.round(sampleCount),
-    });
+  const minutes = slotMinutes(slots);
+  const order: number[] = [];
+  for (let i = 0; i < slots.length; i += 1) {
+    if (slots[i].sampleCount >= MIN_SAMPLE_COUNT) order.push(i);
   }
-  return windows;
+  order.sort((a, b) => minutes[a] - minutes[b]);
+
+  const windows: TimeWindow[] = [];
+  const starts: number[] = [];
+  const span = WINDOW_SLOTS * SLOT_MINUTES;
+  for (let i = 0; i + WINDOW_SLOTS <= order.length; i += 1) {
+    const first = order[i];
+    const startMinutes = minutes[first];
+    let contiguous = true;
+    for (let j = 1; j < WINDOW_SLOTS; j += 1) {
+      if (minutes[order[i + j]] !== startMinutes + j * SLOT_MINUTES) {
+        contiguous = false;
+        break;
+      }
+    }
+    if (!contiguous) continue;
+    let averageTotal = 0;
+    let sampleTotal = 0;
+    for (let j = 0; j < WINDOW_SLOTS; j += 1) {
+      const slot = slots[order[i + j]];
+      averageTotal += slot.average;
+      sampleTotal += slot.sampleCount;
+    }
+    windows.push({
+      start: slots[first].time,
+      end: minutesToSlot(startMinutes + span),
+      average: Math.round(averageTotal / WINDOW_SLOTS),
+      sampleCount: Math.round(sampleTotal / WINDOW_SLOTS),
+    });
+    starts.push(startMinutes);
+  }
+
+  const scored = { windows, starts };
+  scoredWindowsCache.set(slots, scored);
+  return scored;
 }
 
 /**
@@ -98,8 +141,7 @@ function scoredWindows(slots: TrendSlot[]): ScoredWindow[] {
  * are often near zero and would make "quietest at 1am" the answer for
  * almost every gym, which is true and useless.
  */
-function inRecommendationHours(window: TimeWindow): boolean {
-  const start = slotToMinutes(window.start);
+function inRecommendationHours(start: number): boolean {
   return start >= 5 * 60 && start < 23 * 60;
 }
 
@@ -113,22 +155,24 @@ export function findTypicalWindow(
   kind: "quietest" | "busiest",
   opts: { fromTime?: string } = {},
 ): TimeWindow | null {
-  const windows = scoredWindows(slots).filter(
-    (window) =>
-      inRecommendationHours(window) &&
-      (!opts.fromTime ||
-        slotToMinutes(window.start) >= slotToMinutes(opts.fromTime)),
-  );
-  if (windows.length === 0) return null;
-  return windows.reduce((best, window) =>
-    kind === "quietest"
-      ? window.average < best.average
-        ? window
-        : best
-      : window.average > best.average
-        ? window
-        : best,
-  );
+  const { windows, starts } = scoredWindows(slots);
+  const from = opts.fromTime ? slotToMinutes(opts.fromTime) : null;
+  let best: TimeWindow | null = null;
+  for (let i = 0; i < windows.length; i += 1) {
+    const start = starts[i];
+    if (!inRecommendationHours(start) || (from !== null && !(start >= from)))
+      continue;
+    const window = windows[i];
+    if (
+      best === null ||
+      (kind === "quietest"
+        ? window.average < best.average
+        : window.average > best.average)
+    ) {
+      best = window;
+    }
+  }
+  return best;
 }
 
 /**
@@ -140,12 +184,16 @@ export function findNextQuietWindow(
   slots: TrendSlot[],
   opts: { fromTime: string; estimatedCapacityValue: number },
 ): TimeWindow | null {
-  const windows = scoredWindows(slots).filter(
-    (window) =>
-      inRecommendationHours(window) &&
-      slotToMinutes(window.start) >= slotToMinutes(opts.fromTime),
-  );
-  if (windows.length === 0) return null;
+  const { windows, starts } = scoredWindows(slots);
+  const from = slotToMinutes(opts.fromTime);
+  let eligible = false;
+  for (let i = 0; i < windows.length; i += 1) {
+    if (inRecommendationHours(starts[i]) && starts[i] >= from) {
+      eligible = true;
+      break;
+    }
+  }
+  if (!eligible) return null;
 
   const peak = findTypicalWindow(slots, "busiest");
   const threshold =
@@ -155,7 +203,16 @@ export function findNextQuietWindow(
         ? peak.average * 0.6
         : Number.POSITIVE_INFINITY;
 
-  return windows.find((window) => window.average <= threshold) ?? null;
+  for (let i = 0; i < windows.length; i += 1) {
+    if (
+      inRecommendationHours(starts[i]) &&
+      starts[i] >= from &&
+      windows[i].average <= threshold
+    ) {
+      return windows[i];
+    }
+  }
+  return null;
 }
 
 /** Direction of the typical curve over the next hour, for "quietening down" copy. */
@@ -163,14 +220,22 @@ export function typicalDirection(
   slots: TrendSlot[],
   fromTime: string,
 ): "rising" | "falling" | "steady" | null {
-  const windows = scoredWindows(slots).filter(
-    (window) =>
-      inRecommendationHours(window) &&
-      slotToMinutes(window.start) >= slotToMinutes(fromTime),
-  );
-  if (windows.length < 2) return null;
-  const first = windows[0].average;
-  const later = windows[Math.min(4, windows.length - 1)].average;
+  const { windows, starts } = scoredWindows(slots);
+  const from = slotToMinutes(fromTime);
+  let count = 0;
+  let first = 0;
+  let later = 0;
+  let fifth = 0;
+  for (let i = 0; i < windows.length; i += 1) {
+    if (!inRecommendationHours(starts[i]) || !(starts[i] >= from)) continue;
+    const average = windows[i].average;
+    if (count === 0) first = average;
+    if (count === 4) fifth = average;
+    later = average;
+    count += 1;
+  }
+  if (count < 2) return null;
+  if (count >= 5) later = fifth;
   const tolerance = Math.max(2, Math.ceil(first * 0.1));
   if (later > first + tolerance) return "rising";
   if (later < first - tolerance) return "falling";
@@ -193,20 +258,26 @@ const BLOCKS: Array<{ label: string; from: number; to: number }> = [
   { label: "8 to 11pm", from: 20 * 60, to: 23 * 60 },
 ];
 
+const BLOCK_MINUTES = 3 * 60;
+const BLOCK_START = 5 * 60;
+const BLOCK_COUNT = BLOCKS.length;
+
 export function dayBlocks(slots: TrendSlot[], capacity: number): DayBlock[] {
-  return BLOCKS.map((block) => {
-    const inBlock = slots.filter((slot) => {
-      const minutes = slotToMinutes(slot.time);
-      return (
-        minutes >= block.from &&
-        minutes < block.to &&
-        slot.sampleCount >= MIN_SAMPLE_COUNT
-      );
-    });
-    if (inBlock.length === 0 || capacity <= 0)
+  const minutes = slotMinutes(slots);
+  const totals = new Array<number>(BLOCK_COUNT).fill(0);
+  const counts = new Array<number>(BLOCK_COUNT).fill(0);
+  for (let i = 0; i < slots.length; i += 1) {
+    const slot = slots[i];
+    if (slot.sampleCount < MIN_SAMPLE_COUNT) continue;
+    const block = Math.floor((minutes[i] - BLOCK_START) / BLOCK_MINUTES);
+    if (!(block >= 0 && block < BLOCK_COUNT)) continue;
+    totals[block] += slot.average;
+    counts[block] += 1;
+  }
+  return BLOCKS.map((block, index) => {
+    if (counts[index] === 0 || capacity <= 0)
       return { label: block.label, pct: null };
-    const mean =
-      inBlock.reduce((total, slot) => total + slot.average, 0) / inBlock.length;
+    const mean = totals[index] / counts[index];
     return { label: block.label, pct: Math.round((mean / capacity) * 100) };
   });
 }
