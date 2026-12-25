@@ -9,7 +9,9 @@ Hosted at `revotracker.dvcklab.com`. See `README.md` for the product overview, `
 bun install
 # .env must define DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL, PUBLIC_BASE_URL,
 # DATA_API, TRACKER_API_URL, ADMIN_API_URLS, ADMIN_API_TOKEN and optional RESEND_API_KEY
-bun run dev        # http://localhost:4321
+bun run dev        # http://localhost:4321 (blocks; use dev:bg from an agent)
+bun run dev:bg     # starts Astro dev detached, waits for HTTP ready, then returns
+bun run dev:stop   # stops the server started by dev:bg
 bun run typecheck  # astro check
 bun run test       # bun test tests
 bun run build      # Astro standalone build

@@ -77,6 +77,7 @@ RESEND_API_KEY=""
 
 ```bash
 bun run dev        # http://localhost:4321
+bun run dev:bg     # background dev server; exits once ready (pair with dev:stop)
 bun run typecheck  # astro check
 bun run test       # bun test tests
 bun run build      # Astro standalone build
