@@ -61,6 +61,36 @@ function verify(path) {
   }
 }
 
+const verified = (path) => path + ".verified.json";
+
+async function fingerprint(path) {
+  const info = await stat(path, { bigint: true });
+  return { size: String(info.size), mtimeNs: String(info.mtimeNs) };
+}
+
+async function cachedInfo(path) {
+  try {
+    const [fp, saved] = await Promise.all([
+      fingerprint(path),
+      readFile(verified(path), "utf8").then(JSON.parse),
+    ]);
+    if (saved.size === fp.size && saved.mtimeNs === fp.mtimeNs) {
+      return { zoom: saved.zoom, tiles: saved.tiles };
+    }
+  } catch {}
+  return null;
+}
+
+async function rememberVerified(path, info) {
+  try {
+    const fp = await fingerprint(path);
+    await writeFile(
+      verified(path),
+      JSON.stringify({ ...fp, zoom: info.zoom, tiles: info.tiles }) + "\n",
+    );
+  } catch {}
+}
+
 const version = part + ".etag";
 async function download(retries = 6) {
   for (let attempt = 1; attempt <= retries; attempt++) {
@@ -128,7 +158,11 @@ await import("node:fs/promises").then(({ mkdir }) =>
   mkdir(dirname(target), { recursive: true }),
 );
 try {
-  info = verify(target);
+  info = await cachedInfo(target);
+  if (!info) {
+    info = verify(target);
+    await rememberVerified(target, info);
+  }
   console.log(
     `Already present: ${target} (${info.tiles} tiles, max zoom ${info.zoom})`,
   );
@@ -145,5 +179,6 @@ try {
   throw error;
 }
 await rename(part, target);
+await rememberVerified(target, info);
 await rm(version, { force: true });
 console.log(`Ready: ${target} (${info.tiles} tiles, max zoom ${info.zoom})`);
