@@ -8,6 +8,7 @@ import HeaderMenu from "../components/HeaderMenu.astro";
 import { Clock, ArrowLeft, ChevronDown } from "lucide-solid";
 import Toaster from "../components/Toaster";
 import { getCurrentUser } from "../lib/session";
+import { dateTimeFormat } from "../lib/intl-cache";
 const {
   title,
   description = "Live member counts for every Revo Fitness gym, with peak times, squat rack availability and weekly averages so you can train when it is quiet.",
@@ -36,7 +37,7 @@ try {
 const siteUrl = process.env.PUBLIC_BASE_URL || process.env.ORIGIN || "https://revotracker.dvcklab.com";
 const pageUrl = new URL(canonical, siteUrl).toString();
 const fullTitle = title === "Revo Tracker" ? title : `${title} | Revo Tracker`;
-const clock = new Intl.DateTimeFormat("en-AU", {
+const clock = dateTimeFormat("en-AU", {
   timeZone: "Australia/Perth",
   weekday: "short",
   day: "numeric",

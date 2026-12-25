@@ -2,6 +2,8 @@
 // Only "Opening hours" restrict member access. "Staffed hours" do not.
 // Knox's title mentions 24/7, but the club's Opening hours section lists these times.
 // Pitt St lists both schedules. Use the longer member hours.
+import { dateTimeFormat } from "./intl-cache";
+
 type Hours = readonly [open: number, close: number];
 type Week = readonly [monThu: Hours, fri: Hours, sat: Hours, sun: Hours];
 
@@ -62,7 +64,7 @@ export function gymAccess(
   if (!week && gymName !== "Canning Vale" && gymName !== "Forest Hill")
     return null;
 
-  const parts = new Intl.DateTimeFormat("en-GB", {
+  const parts = dateTimeFormat("en-GB", {
     timeZone: timezone,
     year: "numeric",
     month: "2-digit",

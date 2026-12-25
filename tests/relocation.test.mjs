@@ -30,8 +30,10 @@ test("the original club never appears in the snapshot", async () => {
       { status: 200 },
     );
   try {
-    const { snapshot, pins } = await import("../src/lib/data");
+    const { snapshot, pins, clearDataCaches } = await import("../src/lib/data");
+    clearDataCaches();
     const data = await snapshot();
+    clearDataCaches();
     expect(data.data.map((g) => g.gymName).sort()).toEqual(["Cockburn", "Success"]);
     const pinNames = pins(data).map((p) => p.name);
     expect(pinNames).not.toContain("Cockburn (Original)");

@@ -1,6 +1,7 @@
 ---
 import Page from "../../layouts/Page.astro";
 import { snapshot, detail } from "../../lib/data";
+import { dateTimeFormat } from "../../lib/intl-cache";
 import type { Gym } from "../../app/gyms/_types";
 import {
   calculateDistance,
@@ -16,7 +17,7 @@ if (moved) return Astro.redirect("/gyms/" + encodeURIComponent(moved), 301);
 const s = await snapshot();
 const gym = s.data.find((g) => g.gymName === Astro.params.name);
 if (!gym) return new Response("Gym not found", { status: 404 });
-const today = new Intl.DateTimeFormat("sv-SE", {
+const today = dateTimeFormat("sv-SE", {
   timeZone: gym.timezone,
 }).format(s.fetchedAt);
 const { rows, trends } = await detail(gym.gymId, today);
