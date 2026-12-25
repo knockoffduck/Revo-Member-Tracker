@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { GET } from "../src/pages/live.json.ts";
+import { clearDataCaches } from "../src/lib/data.ts";
 
 const realFetch = globalThis.fetch;
 const snapshotPayload = {
@@ -36,10 +37,14 @@ const detailPayload = {
 };
 
 beforeEach(() => {
+  clearDataCaches();
   globalThis.fetch = async (url) => {
     const target = String(url);
     if (target.endsWith("/snapshot")) {
       return Response.json(snapshotPayload);
+    }
+    if (target.endsWith("/gyms/counter-status")) {
+      return Response.json({ reachable: true, checkedAt: "2026-12-25T00:00:00Z" });
     }
     if (target.includes("/gyms/10245554/")) {
       return Response.json(detailPayload);
@@ -49,6 +54,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   globalThis.fetch = realFetch;
+  clearDataCaches();
 });
 
 test("gym poll omits unchanged trends and is >50x smaller", async () => {
@@ -91,6 +97,7 @@ test("changed trends or mismatched hash returns full trends", async () => {
   expect(mismatch.trendsHash).toBe(first.trendsHash);
 
   detailPayload.trends[0].slots[0].average = 42;
+  clearDataCaches();
   const changed = await (
     await GET({
       url: new URL(

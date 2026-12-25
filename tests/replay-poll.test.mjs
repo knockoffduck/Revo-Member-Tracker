@@ -84,13 +84,17 @@ const records = gyms.map((g, i) => ({
   ratio: 1,
 }));
 beforeEach(() => {
-  globalThis.fetch = async () =>
-    Response.json({
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/gyms/counter-status")) {
+      return Response.json({ reachable: true, checkedAt: "2026-12-25T00:03:00Z" });
+    }
+    return Response.json({
       timestamp: "2026-12-25 00:03:00.000Z",
       gyms,
       records,
       hours: Object.fromEntries(gyms.map((g) => [g.id, [{ count: 1, percentage: 1 }]])),
     });
+  };
 });
 afterEach(() => {
   globalThis.fetch = realFetch;

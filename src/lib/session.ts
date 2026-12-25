@@ -75,3 +75,12 @@ export async function requireAdmin(headers: Headers) {
   }
   return session;
 }
+
+export async function isAdmin(headers: Headers) {
+  try {
+    await requireAdmin(headers);
+    return true;
+  } catch {
+    return false;
+  }
+}

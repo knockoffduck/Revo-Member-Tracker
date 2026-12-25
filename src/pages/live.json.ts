@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { snapshot, pins, detail } from "../lib/data";
 import { safeTimeZone } from "../lib/timezone";
 import { jsonHash } from "../lib/server/hash";
+import { dateTimeFormat } from "../lib/intl-cache";
 export const GET: APIRoute = async ({ url }) => {
   const s = await snapshot();
   const { data, fetchedAt: now, freshness } = s;
@@ -9,7 +10,7 @@ export const GET: APIRoute = async ({ url }) => {
   if (id) {
     const gym = data.find((g) => g.gymId === id);
     if (!gym) return new Response(null, { status: 404 });
-    const today = new Intl.DateTimeFormat("sv-SE", {
+    const today = dateTimeFormat("sv-SE", {
       timeZone: safeTimeZone(gym.timezone),
     }).format(now);
     const { rows, trends } = await detail(id, today);
