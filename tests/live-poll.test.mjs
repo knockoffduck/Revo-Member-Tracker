@@ -1,0 +1,104 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { GET } from "../src/pages/live.json.ts";
+
+const realFetch = globalThis.fetch;
+const snapshotPayload = {
+  timestamp: "2026-12-25 00:00:00.000Z",
+  gyms: [
+    {
+      id: "10245554",
+      name: "Belmont",
+      timezone: "Australia/Perth",
+      address: "1 Test St",
+      postcode: 6103,
+      state: "WA",
+      area_size: 1000,
+      Squat_Racks: 4,
+      longitude: 115.9,
+      latitude: -31.95,
+    },
+  ],
+  records: [
+    { id: "r1", gym_id: "10245554", count: 5, percentage: 12, ratio: 1 },
+  ],
+  hours: { "10245554": [{ count: 4, percentage: 10 }] },
+};
+const detailPayload = {
+  rows: [{ created: "2026-12-25T00:00:00Z", count: 5 }],
+  trends: Array.from({ length: 7 }, (_, day) => ({
+    dayOfWeek: day,
+    slots: Array.from({ length: 96 }, (_, slot) => ({
+      time: `${String(Math.floor(slot / 4)).padStart(2, "0")}:${String((slot % 4) * 15).padStart(2, "0")}`,
+      average: slot,
+      sampleCount: 10,
+    })),
+  })),
+};
+
+beforeEach(() => {
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target.endsWith("/snapshot")) {
+      return Response.json(snapshotPayload);
+    }
+    if (target.includes("/gyms/10245554/")) {
+      return Response.json(detailPayload);
+    }
+    return new Response(null, { status: 404 });
+  };
+});
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
+
+test("gym poll omits unchanged trends and is >50x smaller", async () => {
+  const fullRes = await GET({
+    url: new URL("http://test/live.json?gym=10245554"),
+  });
+  const fullText = await fullRes.clone().text();
+  const full = JSON.parse(fullText);
+  expect(full.trends.length).toBe(7);
+  expect(typeof full.trendsHash).toBe("string");
+
+  const liteRes = await GET({
+    url: new URL(
+      "http://test/live.json?gym=10245554&trendsHash=" +
+        encodeURIComponent(full.trendsHash),
+    ),
+  });
+  const liteText = await liteRes.text();
+  const lite = JSON.parse(liteText);
+  expect(lite.trends).toBeUndefined();
+  expect(lite.trendsHash).toBe(full.trendsHash);
+  expect(lite.rows).toEqual(detailPayload.rows);
+  expect(lite.gym.gymName).toBe("Belmont");
+  expect(lite.freshness.updatedAt).toBe("2026-12-25 00:00:00.000Z");
+  expect(liteText.length * 50).toBeLessThan(fullText.length);
+});
+
+test("changed trends or mismatched hash returns full trends", async () => {
+  const first = await (
+    await GET({ url: new URL("http://test/live.json?gym=10245554") })
+  ).json();
+  const mismatch = await (
+    await GET({
+      url: new URL(
+        "http://test/live.json?gym=10245554&trendsHash=stale",
+      ),
+    })
+  ).json();
+  expect(mismatch.trends.length).toBe(7);
+  expect(mismatch.trendsHash).toBe(first.trendsHash);
+
+  detailPayload.trends[0].slots[0].average = 42;
+  const changed = await (
+    await GET({
+      url: new URL(
+        "http://test/live.json?gym=10245554&trendsHash=" +
+          encodeURIComponent(first.trendsHash),
+      ),
+    })
+  ).json();
+  expect(changed.trends).toBeDefined();
+  expect(changed.trendsHash).not.toBe(first.trendsHash);
+});

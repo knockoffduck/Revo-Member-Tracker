@@ -17,7 +17,7 @@ export function requestRefresh() {
 }
 
 export function refreshLive<T>(
-  path: string,
+  path: string | (() => string),
   update: (data: T) => void,
   manualLoad?: () => Promise<boolean> | undefined,
 ) {
@@ -26,10 +26,13 @@ export function refreshLive<T>(
     let pending: Promise<boolean> | undefined;
     async function load() {
       try {
-        const response = await fetch(path, {
-          cache: "no-store",
-          signal: AbortSignal.timeout(8000),
-        });
+        const response = await fetch(
+          typeof path === "function" ? path() : path,
+          {
+            cache: "no-store",
+            signal: AbortSignal.timeout(8000),
+          },
+        );
         if (!response.ok) return false;
         const data = await response.json();
         if (active) update(data);

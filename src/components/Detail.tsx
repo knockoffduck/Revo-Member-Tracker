@@ -17,6 +17,7 @@ type Props = {
   now: number;
   rows: ChartReading[];
   trends: GymTrend[];
+  trendsHash?: string;
   freshness: DataFreshness;
   floorPlan?: string;
 };
@@ -52,15 +53,29 @@ export default function Detail(initial: Props) {
       todayDate: today,
     });
   });
-  refreshLive<Omit<Props, "floorPlan">>(
-    "/live.json?gym=" + encodeURIComponent(p.gym.gymId),
+  let knownTrendsHash = initial.trendsHash;
+  refreshLive<
+    Omit<Props, "floorPlan" | "trends"> & {
+      trends?: GymTrend[];
+      trendsHash?: string;
+    }
+  >(
+    () =>
+      "/live.json?gym=" +
+      encodeURIComponent(p.gym.gymId) +
+      (knownTrendsHash
+        ? "&trendsHash=" + encodeURIComponent(knownTrendsHash)
+        : ""),
     (data) => {
+      const { trends, trendsHash, ...rest } = data;
       const rollover = data.today !== p.today;
       const followingToday = date() === p.today;
       const changed =
         data.freshness.updatedAt !== p.freshness.updatedAt ||
         data.freshness.stale !== p.freshness.stale;
-      update(data);
+      update(rest);
+      if (trends) update("trends", trends);
+      if (trendsHash) knownTrendsHash = trendsHash;
       if (rollover && followingToday) void select(data.today);
       else if (rollover || (changed && date() >= p.today)) void select(date());
     },
