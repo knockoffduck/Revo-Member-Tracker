@@ -1,8 +1,8 @@
-const DEFAULT_TTL_MS = 15_000;
+const DEFAULT_TTL_MS = 5_000;
 const MIN_TTL_MS = 1_000;
-const MAX_TTL_MS = 300_000;
-const DEFAULT_MAX_ENTRIES = 128;
-const DEFAULT_MAX_BODY_BYTES = 512 * 1024;
+const MAX_TTL_MS = 60_000;
+const DEFAULT_MAX_ENTRIES = 64;
+const DEFAULT_MAX_BODY_BYTES = 384 * 1024;
 
 // Headers that describe the wire encoding of the original body. The cached body
 // is already decoded bytes, so reusing these headers would corrupt responses.

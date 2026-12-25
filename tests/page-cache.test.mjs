@@ -30,14 +30,15 @@ function fakeClock(start = 1_000_000) {
 }
 
 test("env TTL resolution keeps the default and clamps sane bounds", () => {
-  expect(resolvePageCacheTtl(undefined)).toBe(15_000);
-  expect(resolvePageCacheTtl("")).toBe(15_000);
-  expect(resolvePageCacheTtl("nope")).toBe(15_000);
-  expect(resolvePageCacheTtl("0")).toBe(15_000);
-  expect(resolvePageCacheTtl("-5")).toBe(15_000);
+  expect(resolvePageCacheTtl(undefined)).toBe(5_000);
+  expect(resolvePageCacheTtl("")).toBe(5_000);
+  expect(resolvePageCacheTtl("nope")).toBe(5_000);
+  expect(resolvePageCacheTtl("0")).toBe(5_000);
+  expect(resolvePageCacheTtl("-5")).toBe(5_000);
   expect(resolvePageCacheTtl("10")).toBe(1_000);
   expect(resolvePageCacheTtl("4200")).toBe(4_200);
-  expect(resolvePageCacheTtl("99999999")).toBe(300_000);
+  expect(resolvePageCacheTtl("60000")).toBe(60_000);
+  expect(resolvePageCacheTtl("99999999")).toBe(60_000);
 });
 
 test("cached response expires after TTL", async () => {
@@ -409,4 +410,45 @@ test("cacheable route and request policy covers public pages only", () => {
       get("/auth/sign-in", { headers: { cookie: "better-auth.session_token=fake" } }),
     ),
   ).toBe(false);
+});
+
+test("default bounds cap entries at 64 and bodies at 384 KiB", async () => {
+  const clock = fakeClock();
+  const cache = createPageCache({ ttlMs: 60_000, now: clock.now });
+  const load = async () => html("<p>x</p>");
+  for (let i = 0; i < 64; i++) await cache.get(`/k${i}`, load);
+  expect(cache.size).toBe(64);
+  await cache.get("/k64", load);
+  expect(cache.size).toBe(64);
+  let reloaded = 0;
+  await cache.get("/k0", async () => {
+    reloaded += 1;
+    return html("<p>x</p>");
+  });
+  expect(reloaded).toBe(1);
+
+  const exact = 384 * 1024;
+  const atLimit = "<p>" + "x".repeat(exact - 7) + "</p>";
+  const exactCache = createPageCache({ ttlMs: 60_000, now: clock.now });
+  let exactCalls = 0;
+  const exactLoad = async () => {
+    exactCalls += 1;
+    return html(atLimit);
+  };
+  await exactCache.get("/big", exactLoad);
+  await exactCache.get("/big", exactLoad);
+  expect(exactCalls).toBe(1);
+  expect(exactCache.size).toBe(1);
+
+  const overLimit = "<p>" + "x".repeat(exact - 6) + "</p>";
+  const overCache = createPageCache({ ttlMs: 60_000, now: clock.now });
+  let overCalls = 0;
+  const overLoad = async () => {
+    overCalls += 1;
+    return html(overLimit);
+  };
+  expect(await (await overCache.get("/big", overLoad)).text()).toBe(overLimit);
+  await overCache.get("/big", overLoad);
+  expect(overCalls).toBe(2);
+  expect(overCache.size).toBe(0);
 });
