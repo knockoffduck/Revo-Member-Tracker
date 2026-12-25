@@ -1,13 +1,24 @@
 import type { APIRoute } from "astro";
 import { createTrackerGym } from "../../../../lib/server/tracker-db";
 import { gymSchema, type GymMutationResult } from "../../../../lib/server/gym-schema";
+import { isTrustedOrigin } from "../../../../lib/auth";
 import { requireAdmin } from "../../../../lib/session";
 
 export const POST: APIRoute = async ({ request }) => {
   try {
     await requireAdmin(request.headers);
-  } catch {
-    return Response.json({ success: false, message: "Unauthorized" } satisfies GymMutationResult, { status: 401 });
+  } catch (error) {
+    const status = (error as Error).message === "Forbidden" ? 403 : 401;
+    return Response.json(
+      { success: false, message: status === 403 ? "Forbidden" : "Unauthorized" } satisfies GymMutationResult,
+      { status },
+    );
+  }
+  if (!isTrustedOrigin(request.headers.get("origin"))) {
+    return Response.json({ success: false, message: "Invalid origin" } satisfies GymMutationResult, { status: 403 });
+  }
+  if (!request.headers.get("content-type")?.includes("application/json")) {
+    return Response.json({ success: false, message: "Invalid content type" } satisfies GymMutationResult, { status: 415 });
   }
   const parsed = gymSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -34,9 +45,10 @@ export const POST: APIRoute = async ({ request }) => {
       squatRacks: parsed.data.squatRacks,
     });
     return Response.json({ success: true, message: "Gym created", data: { id } } satisfies GymMutationResult);
-  } catch (err) {
+  } catch (error) {
+    console.error("Failed to create gym", error);
     return Response.json(
-      { success: false, message: (err as Error)?.message || "Failed to create gym" } satisfies GymMutationResult,
+      { success: false, message: "Failed to create gym" } satisfies GymMutationResult,
       { status: 500 },
     );
   }

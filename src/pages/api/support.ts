@@ -1,28 +1,17 @@
 import type { APIRoute } from "astro";
 import { z } from "zod";
-
-// =============================================================
-// Support form handler.
-//
-// POST /api/support -> validate -> anti-spam checks -> Resend.
-// JSON in, JSON out for the fetch() path; a form-encoded POST (no JS)
-// gets a 303 back to /support?sent=1.
-//
-// Env:
-//   RESEND_API_KEY  required
-//   SUPPORT_TO      optional  default ddarm4@gmail.com
-//   SUPPORT_FROM    optional  default Revo Tracker <support@revotracker.dvcklab.com>
-//                              (the domain must be verified in Resend)
-// =============================================================
+import { escapeHtml } from "../../lib/html";
+import { getClientIp } from "../../lib/security";
 
 const DEFAULT_TO = "ddarm4@gmail.com";
 const DEFAULT_FROM = "Revo Tracker <support@revotracker.dvcklab.com>";
 
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX = 5;
-const MIN_FILL_MS = 1500;
+const MAX_RATE_KEYS = 10000;
 
 const rateBuckets = new Map<string, number[]>();
+let lastSweep = 0;
 
 const payloadSchema = z.object({
 	name: z.string().trim().min(1, "Please tell us your name.").max(100),
@@ -34,15 +23,29 @@ const payloadSchema = z.object({
 		.min(1, "Please describe the issue.")
 		.max(5000, "That message is too long."),
 	_honey: z.string().optional(),
-	_elapsed: z.coerce.number().optional(),
 });
 
 type Payload = z.infer<typeof payloadSchema>;
 
 type ParseResult = { ok: true; payload: Payload } | { ok: false; message: string };
 
+function sweepRateBuckets(now: number) {
+	if (now - lastSweep < 60_000 && rateBuckets.size <= MAX_RATE_KEYS) return;
+	lastSweep = now;
+	for (const [ip, hits] of rateBuckets) {
+		if (!hits.some((t) => now - t < RATE_WINDOW_MS)) rateBuckets.delete(ip);
+	}
+	if (rateBuckets.size > MAX_RATE_KEYS) {
+		const oldest = [...rateBuckets.entries()]
+			.sort((a, b) => (a[1][0] ?? 0) - (b[1][0] ?? 0))
+			.slice(0, rateBuckets.size - MAX_RATE_KEYS);
+		for (const [ip] of oldest) rateBuckets.delete(ip);
+	}
+}
+
 function rateLimited(ip: string): boolean {
 	const now = Date.now();
+	sweepRateBuckets(now);
 	const hits = (rateBuckets.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
 	if (hits.length >= RATE_MAX) {
 		rateBuckets.set(ip, hits);
@@ -51,14 +54,6 @@ function rateLimited(ip: string): boolean {
 	hits.push(now);
 	rateBuckets.set(ip, hits);
 	return false;
-}
-
-function escapeHtml(value: string): string {
-	return value.replace(
-		/[&<>"']/g,
-		(char) =>
-			({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char,
-	);
 }
 
 function displayName(value: string): string {
@@ -151,29 +146,40 @@ async function sendViaResend(payload: Payload): Promise<{ ok: true; id: string }
 		</div>
 	`;
 
-	const response = await fetch(`${baseUrl}/emails`, {
-		method: "POST",
-		headers: {
-			Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-			"Content-Type": "application/json",
-		},
-		body: JSON.stringify({
-			from,
-			to: [to],
-			reply_to: `${displayName(payload.name)} <${payload.email}>`,
-			subject: `[Revo Tracker] ${displayName(payload.subject)}`,
-			text,
-			html,
-		}),
-	});
+	let response: Response;
+	try {
+		response = await fetch(`${baseUrl}/emails`, {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+				"Content-Type": "application/json",
+			},
+			body: JSON.stringify({
+				from,
+				to: [to],
+				reply_to: `${displayName(payload.name)} <${payload.email}>`,
+				subject: `[Revo Tracker] ${displayName(payload.subject)}`,
+				text,
+				html,
+			}),
+			signal: AbortSignal.timeout(10_000),
+		});
+	} catch (error) {
+		return { ok: false, status: 502, detail: (error as Error).message ?? String(error) };
+	}
 
 	if (!response.ok) {
 		const detail = await response.text().catch(() => "");
 		return { ok: false, status: response.status, detail };
 	}
 
-	const data = (await response.json()) as { id: string };
-	return { ok: true, id: data.id };
+	try {
+		const data = (await response.json()) as { id?: string };
+		if (!data.id) return { ok: false, status: 502, detail: "Missing Resend email id" };
+		return { ok: true, id: data.id };
+	} catch {
+		return { ok: false, status: 502, detail: "Invalid Resend response" };
+	}
 }
 
 export const POST: APIRoute = async ({ request }) => {
@@ -182,10 +188,7 @@ export const POST: APIRoute = async ({ request }) => {
 		return fail(request, "This form is not configured yet. Please email support@revotracker.dvcklab.com.", 500);
 	}
 
-	const ip =
-		request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-		request.headers.get("x-real-ip") ??
-		"unknown";
+	const ip = getClientIp(request.headers);
 
 	if (rateLimited(ip)) {
 		return fail(request, "Too many messages. Please try again in a few minutes.", 429);
@@ -197,8 +200,8 @@ export const POST: APIRoute = async ({ request }) => {
 	}
 	const payload = parsed.payload;
 
-	// Honeypot + time trap: accept silently so bots do not learn they were caught.
-	if (payload._honey?.trim() || (payload._elapsed ?? 0) < MIN_FILL_MS) {
+	// Honeypot: accept silently so bots do not learn they were caught.
+	if (payload._honey?.trim()) {
 		return isJsonRequest(request)
 			? Response.json({ success: true })
 			: Response.redirect(new URL("/support?sent=1", request.url), 303);

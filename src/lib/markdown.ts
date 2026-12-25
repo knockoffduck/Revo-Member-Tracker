@@ -1,12 +1,4 @@
-function escapeHtml(value: string) {
-  return value.replace(
-    /[&<>"']/g,
-    (char) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        char
-      ] ?? char,
-  );
-}
+import { escapeHtml } from "./html";
 
 function safeUrl(url: string) {
   const trimmed = url.trim();
@@ -14,18 +6,38 @@ function safeUrl(url: string) {
   return "#";
 }
 
+function formatEmphasis(escaped: string) {
+  return escaped
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/__([^_]+)__/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>");
+}
+
+function formatSegment(text: string) {
+  const out: string[] = [];
+  const linkPattern = /\[([^\]]+)\]\(([^)\s]+)\)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = linkPattern.exec(text)) !== null) {
+    out.push(formatEmphasis(escapeHtml(text.slice(lastIndex, match.index))));
+    out.push(
+      `<a href="${escapeHtml(safeUrl(match[2]))}" rel="noreferrer" target="_blank">${formatEmphasis(escapeHtml(match[1]))}</a>`,
+    );
+    lastIndex = match.index + match[0].length;
+  }
+  out.push(formatEmphasis(escapeHtml(text.slice(lastIndex))));
+  return out.join("");
+}
+
 function inline(text: string) {
-  let value = escapeHtml(text);
-  value = value.replace(/`([^`]+)`/g, "<code>$1</code>");
-  value = value.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  value = value.replace(/__([^_]+)__/g, "<strong>$1</strong>");
-  value = value.replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>");
-  value = value.replace(
-    /\[([^\]]+)\]\(([^)\s]+)\)/g,
-    (_match, label, url) =>
-      `<a href="${escapeHtml(safeUrl(url))}" rel="noreferrer" target="_blank">${label}</a>`,
-  );
-  return value;
+  return text
+    .split(/(`[^`]+`)/g)
+    .map((part) =>
+      part.startsWith("`") && part.endsWith("`") && part.length >= 2
+        ? `<code>${escapeHtml(part.slice(1, -1))}</code>`
+        : formatSegment(part),
+    )
+    .join("");
 }
 
 export function renderMarkdown(markdown: string): string {

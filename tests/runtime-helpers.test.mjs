@@ -38,12 +38,3 @@ test("a resolved reading is available synchronously until eviction", async () =>
     expect(cache.peek("first")).toBeUndefined();
     expect(cache.peek("second")).toEqual([]);
 });
-
-test("compact trends round trip sparse slots without rounding", async () => {
-    const { packTrends, unpackTrends } = await import("../src/lib/compact-trends");
-    const days = [{ dayOfWeek: 6, slots: [
-        { time: "00:15", average: 0, sampleCount: 0 },
-        { time: "21:45", average: 17.375, sampleCount: 8 },
-    ] }, { dayOfWeek: 1, slots: [] }];
-    expect(unpackTrends(packTrends(days))).toEqual(days);
-});

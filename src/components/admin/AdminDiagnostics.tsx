@@ -7,7 +7,6 @@ import { baseUrl, initBaseUrl } from "./base";
 
 const SCRIPTS: ScriptDef[] = [
   {
-    id: "audit",
     title: "Stat Audit (dropout repair)",
     description:
       "Detects suspicious zero-occupancy readings and repairs them via interpolation or trend-based estimation.",
@@ -29,7 +28,6 @@ export default function AdminDiagnostics() {
   onMount(initBaseUrl);
   const [lookback, setLookback] = createSignal(90);
   const [gymId, setGymId] = createSignal("");
-  const base = () => baseUrl();
 
   return (
     <div class="space-y-6">
@@ -48,9 +46,9 @@ export default function AdminDiagnostics() {
           <p class="mt-1 text-sm text-muted-foreground">Quick checks against the running backend.</p>
         </div>
         <div class="grid grid-cols-1 gap-4">
-          <ApiCallCard title="Health Check" description="Quick liveness check — returns 'API Home'." endpoint="/" base={base} />
-          <ApiCallCard title="API performance" description="Request counts, latency, database timings and replay cache activity since startup." endpoint="/admin/performance" base={base} />
-          <ApiCallCard title="Latest Stats Snapshot" description="Returns the most recent snapshot for all gyms, ordered by percentage desc. Streams progress via SSE." endpoint="/admin/gyms/stats/latest-stream" base={base} streamSse />
+          <ApiCallCard title="Health Check" description="Quick liveness check — returns 'API Home'." endpoint="/" base={baseUrl} />
+          <ApiCallCard title="API performance" description="Request counts, latency, database timings and replay cache activity since startup." endpoint="/admin/performance" base={baseUrl} />
+          <ApiCallCard title="Latest Stats Snapshot" description="Returns the most recent snapshot for all gyms, ordered by percentage desc. Streams progress via SSE." endpoint="/admin/gyms/stats/latest-stream" base={baseUrl} streamSse />
         </div>
       </section>
 
@@ -62,8 +60,8 @@ export default function AdminDiagnostics() {
           </p>
         </div>
         <div class="grid grid-cols-1 gap-4">
-          <ApiCallCard title="Update Gym Metadata" description="Fetches current counts, enriches with squat rack data, upserts gym metadata." endpoint="/gyms/update" base={base} streamSse />
-          <ApiCallCard title="Full Stats Update (scrape + insert)" description="Full scrape: fetches counts, upserts metadata, inserts one snapshot row per gym (including 0-count for missing gyms). Writes to logs/updated_stats.json." endpoint="/gyms/stats/update" base={base} streamSse />
+          <ApiCallCard title="Update Gym Metadata" description="Fetches current counts, enriches with squat rack data, upserts gym metadata." endpoint="/admin/gyms/update-stream" base={baseUrl} streamSse />
+          <ApiCallCard title="Full Stats Update (scrape + insert)" description="Full scrape: fetches counts, upserts metadata, inserts one snapshot row per gym (including 0-count for missing gyms). Writes to logs/updated_stats.json." endpoint="/admin/gyms/stats/update-stream" base={baseUrl} streamSse />
         </div>
       </section>
 
@@ -81,7 +79,7 @@ export default function AdminDiagnostics() {
             endpoint={`/admin/gyms/trends/generate-stream?lookback=${lookback()}`}
             method="POST"
             body={{ lookback: lookback() }}
-            base={base}
+            base={baseUrl}
             streamSse
             controls={
               <div class="flex max-w-xs items-center gap-2">
@@ -92,18 +90,18 @@ export default function AdminDiagnostics() {
                   min={1}
                   max={365}
                   value={lookback()}
-                  onInput={(e) => setLookback(Math.max(1, Number(e.currentTarget.value) || 90))}
+                  onInput={(e) => setLookback(Math.min(365, Math.max(1, Number(e.currentTarget.value) || 90)))}
                   class="h-8 font-mono text-xs"
                 />
               </div>
             }
           />
-          <ApiCallCard title="All Gym Trends (cached)" description="Returns cached trend data for all gyms as a { gymId: [...] } map." endpoint="/gyms/trends" base={base} />
+          <ApiCallCard title="All Gym Trends (cached)" description="Returns cached trend data for all gyms as a { gymId: [...] } map." endpoint="/gyms/trends" base={baseUrl} />
           <ApiCallCard
             title="Single Gym Trends (cached)"
             description="Returns cached trend data for a specific gymId (7 day objects, 96 slots each)."
-            endpoint={`/gyms/trends/${gymId() || "{gymId}"}`}
-            base={base}
+            endpoint={`/gyms/trends/${gymId() ? encodeURIComponent(gymId()) : "{gymId}"}`}
+            base={baseUrl}
             controls={
               <div class="flex max-w-md items-center gap-2">
                 <Label for="trend-gymid" class="whitespace-nowrap text-xs">gymId</Label>
@@ -128,7 +126,7 @@ export default function AdminDiagnostics() {
           </p>
         </div>
         <div class="grid grid-cols-1 gap-4">
-          <For each={SCRIPTS}>{(script) => <ScriptRunnerCard script={script} base={base} />}</For>
+          <For each={SCRIPTS}>{(script) => <ScriptRunnerCard script={script} base={baseUrl} />}</For>
         </div>
       </section>
     </div>

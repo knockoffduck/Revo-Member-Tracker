@@ -2,10 +2,7 @@ import { createSignal } from "solid-js";
 import { ExternalLink, Map, X, ZoomIn, ZoomOut } from "lucide-solid";
 import OfficialGymLink from "./OfficialGymLink";
 
-export default function GymFloorPlan({
-  gymName,
-  src,
-}: {
+export default function GymFloorPlan(props: {
   gymName: string;
   src: string;
 }) {
@@ -19,7 +16,7 @@ export default function GymFloorPlan({
     <>
       <a
         class="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-sm hover:bg-accent hover:text-accent-foreground"
-        href={src}
+        href={props.src}
         aria-haspopup="dialog"
         onClick={(event) => {
           if (
@@ -48,7 +45,7 @@ export default function GymFloorPlan({
       >
         <div class="flex items-center justify-between gap-3 border-b px-4 py-2">
           <h2 id="floor-plan-title" class="text-left text-lg font-semibold">
-            {gymName} floor plan
+            {props.gymName} floor plan
           </h2>
           <button
             class="grid h-11 w-11 shrink-0 place-items-center rounded-md hover:bg-accent"
@@ -63,7 +60,7 @@ export default function GymFloorPlan({
             <p role="alert" class="text-sm">
               The floor plan couldn’t load. Check the official gym page.
             </p>
-            <OfficialGymLink gymName={gymName} />
+            <OfficialGymLink gymName={props.gymName} />
           </div>
         ) : (
           status() !== "closed" && (
@@ -79,8 +76,8 @@ export default function GymFloorPlan({
                 )}
                 <div class={zoomed() ? "w-[220%] min-w-[80rem]" : "w-full"}>
                   <img
-                    src={src}
-                    alt={`Revo Fitness ${gymName} gym floor layout`}
+                    src={props.src}
+                    alt={`Revo Fitness ${props.gymName} gym floor layout`}
 
                     width={2560}
                     height={1440}
@@ -110,7 +107,7 @@ export default function GymFloorPlan({
                 </button>
                 <a
                   class="inline-flex h-11 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
-                  href={src}
+                  href={props.src}
                   target="_blank"
                   rel="noopener noreferrer"
                 >

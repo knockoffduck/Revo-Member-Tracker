@@ -67,13 +67,19 @@ export function buildTimeline(
   currentData: ChartReading[],
   trendData: TrendSlot[] = [],
 ): Point[] {
-  const currentBySlot = new Map<string, number>();
+  const currentBySlot = new Map<string, { count: number; sampledAt: number }>();
   for (const record of currentData) {
     const date = new Date(record.created);
+    const sampledAt = date.getTime();
+    if (!Number.isFinite(sampledAt)) continue;
     const hour = date.getUTCHours();
     const minute = date.getUTCMinutes() - (date.getUTCMinutes() % SLOT_MINUTES);
-    // Later readings win, so a slot shows its freshest sample.
-    currentBySlot.set(slotKey(hour, minute), record.count);
+    const key = slotKey(hour, minute);
+    const existing = currentBySlot.get(key);
+    // The freshest reading wins even when the input is not pre-sorted.
+    if (!existing || sampledAt >= existing.sampledAt) {
+      currentBySlot.set(key, { count: record.count, sampledAt });
+    }
   }
 
   const trendBySlot = new Map<string, number>();
@@ -95,7 +101,7 @@ export function buildTimeline(
     timeline.push({
       key,
       at: at.toISOString(),
-      count: currentBySlot.get(key) ?? null,
+      count: currentBySlot.get(key)?.count ?? null,
       average: trendBySlot.get(key) ?? null,
     });
   }

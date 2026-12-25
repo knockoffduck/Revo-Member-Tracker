@@ -245,9 +245,10 @@ export function getTodayVerdict(args: {
   const peakWindow = findTypicalWindow(slots, "busiest");
   const direction = typicalDirection(slots, nowTime);
 
-  const missingHistory = quietWindow
-    ? null
-    : "Not enough history to identify a quiet hour.";
+  const missingHistory =
+    slots.length === 0
+      ? "Not enough history to identify a quiet hour."
+      : null;
 
   if (livePercentage == null || liveCount == null) {
     return {

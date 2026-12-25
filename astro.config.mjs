@@ -7,7 +7,7 @@ export default defineConfig({
   adapter: node({ mode: "standalone" }),
   integrations: [solid()],
   devToolbar: { enabled: false },
-  security: { checkOrigin: false },
+  security: { checkOrigin: true },
   vite: {
     plugins: [tailwind()],
     css: { postcss: { plugins: [] } },

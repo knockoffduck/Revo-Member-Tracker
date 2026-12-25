@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { isTrustedOrigin } from "../../../lib/auth";
 import { manageUsers } from "../../../lib/server/admin-users";
 import { requireAdmin } from "../../../lib/session";
 
@@ -20,8 +21,17 @@ const normalizeBaseUrl = (url: string) => url.trim().replace(/\/+$/, "");
 async function proxyRequest(request: Request) {
   try {
     await requireAdmin(request.headers);
-  } catch {
-    return Response.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  } catch (error) {
+    const status = (error as Error).message === "Forbidden" ? 403 : 401;
+    return Response.json(
+      { success: false, error: status === 403 ? "Forbidden" : "Unauthorized" },
+      { status },
+    );
+  }
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    if (!isTrustedOrigin(request.headers.get("origin"))) {
+      return Response.json({ success: false, error: "Invalid origin" }, { status: 403 });
+    }
   }
 
   const { searchParams } = new URL(request.url);
@@ -36,16 +46,22 @@ async function proxyRequest(request: Request) {
     return Response.json({ success: false, error: "Invalid base URL" }, { status: 400 });
   }
 
-  const upstreamBaseUrl =
-    baseUrl === "https://revotrackerapi.dvcklab.com"
-      ? normalizeBaseUrl(process.env.DATA_API ?? "http://data:4111")
-      : baseUrl;
+  let upstreamBase: URL;
+  try {
+    upstreamBase = new URL(
+      baseUrl === "https://revotrackerapi.dvcklab.com"
+        ? normalizeBaseUrl(process.env.DATA_API ?? "http://data:4111")
+        : baseUrl,
+    );
+  } catch {
+    return Response.json({ success: false, error: "Invalid base URL" }, { status: 400 });
+  }
   const pathWithQuery = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
-  const targetUrl = new URL(pathWithQuery, `${upstreamBaseUrl}/`);
+  const targetUrl = new URL(pathWithQuery, `${upstreamBase.toString().replace(/\/+$/, "")}/`);
   for (const [key, value] of searchParams.entries()) {
     if (key !== "path" && key !== "baseUrl") targetUrl.searchParams.set(key, value);
   }
-  if (targetUrl.origin !== new URL(upstreamBaseUrl).origin) {
+  if (targetUrl.origin !== upstreamBase.origin) {
     return Response.json({ success: false, error: "Invalid origin" }, { status: 400 });
   }
   if (/^\/admin\/users(?:\/|$)/.test(targetUrl.pathname)) {
@@ -66,11 +82,18 @@ async function proxyRequest(request: Request) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     body = await request.arrayBuffer();
   }
-  const upstream = await fetch(targetUrl.toString(), {
-    method: request.method,
-    headers: upstreamHeaders,
-    body,
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetch(targetUrl.toString(), {
+      method: request.method,
+      headers: upstreamHeaders,
+      body,
+      signal: wantsSse ? undefined : AbortSignal.timeout(30_000),
+    });
+  } catch (error) {
+    console.error("Admin proxy request failed", error);
+    return Response.json({ success: false, error: "Upstream unavailable" }, { status: 502 });
+  }
   if (wantsSse && upstream.body) {
     return new Response(upstream.body, {
       status: upstream.status,

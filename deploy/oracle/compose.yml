@@ -28,7 +28,7 @@ services:
       format: raw
   data:
     restart: unless-stopped
-    depends_on: &id001
+    depends_on:
       postgres:
         condition: service_healthy
     image: revo-native:prod
@@ -61,7 +61,6 @@ services:
       BETTER_AUTH_URL: https://revotracker.dvcklab.com
       PUBLIC_BASE_URL: https://revotracker.dvcklab.com
       DATA_API: http://data:4111
-      TRACKER_API_URL: http://data:4111
       ADMIN_API_URLS: http://data:4111,https://revotrackerapi.dvcklab.com
       NODE_ENV: production
       HOST: 0.0.0.0

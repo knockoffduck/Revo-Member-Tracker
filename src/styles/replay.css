@@ -75,9 +75,6 @@
 .tracker h2 {
   font-size: clamp(23px, 2.2cqw, 32px);
 }
-.tracker h3 {
-  font-size: 20px;
-}
 .tracker p,
 .tracker small,
 .tracker dt,
@@ -113,9 +110,7 @@
   border-radius: 50%;
   background: currentColor;
 }
-.tracker .title,
-.tracker .section-title,
-.tracker .identity {
+.tracker .title {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -169,7 +164,6 @@
   --panel: hsl(215 18% 10%);
   --water: hsl(213 60% 11%);
   --hairline: hsl(214 11% 27%);
-  --selected: color-mix(in srgb, var(--accent) 9%, var(--surface));
   --float: 0 8px 28px hsl(216 52% 3% / 0.32);
   color-scheme: dark;
 }
@@ -249,20 +243,15 @@
   --moderate: hsl(38 92% 68%);
   --busy: hsl(19 100% 69%);
 }
-.replay .top .logo svg,
 .replay .save[aria-pressed="true"] {
   color: hsl(357 85% 59%);
 }
-.replay nav .active,
-.replay .avatar,
-.replay .primary,
-.replay .tabs button[aria-pressed="true"] {
+.replay .primary {
   background: var(--revo);
   border-color: var(--revo);
   color: var(--on-revo);
 }
-.replay .primary:hover,
-.replay nav .active:hover {
+.replay .primary:hover {
   background: color-mix(in srgb, var(--revo) 88%, black);
   color: var(--on-revo);
 }
@@ -392,7 +381,6 @@
 .replay .timeline button span {
   background: hsl(216 20% 26%);
   flex: none;
-  height: var(--height);
   width: 100%;
   border-radius: 6px 6px 0 0;
   display: flex;
@@ -482,6 +470,9 @@
   }
   .replay .timeline button:nth-child(13) small {
     visibility: hidden;
+  }
+  .replay .timeline button[aria-pressed="true"] small {
+    visibility: visible;
   }
   .replay .replay-stats {
     order: 3;

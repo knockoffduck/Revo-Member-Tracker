@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createEffect, createSignal, onCleanup } from "solid-js";
 import { RotateCcw, Save, Server } from "lucide-solid";
 import { Button, Input, Label } from "../ui";
 import { baseUrl, resetBaseUrl, setBaseUrl } from "./base";
@@ -6,12 +6,24 @@ import { baseUrl, resetBaseUrl, setBaseUrl } from "./base";
 export function BaseUrlSelector() {
   const [draft, setDraft] = createSignal(baseUrl());
   const [saved, setSaved] = createSignal(false);
-
+  let savedTimer: ReturnType<typeof setTimeout> | undefined;
+  createEffect(() => setDraft(baseUrl()));
+  onCleanup(() => clearTimeout(savedTimer));
+  const validUrl = () => {
+    try {
+      const url = new URL(draft());
+      return url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+      return false;
+    }
+  };
   function save() {
+    if (!validUrl()) return;
     setBaseUrl(draft());
     setDraft(baseUrl());
     setSaved(true);
-    setTimeout(() => setSaved(false), 1500);
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => setSaved(false), 1500);
   }
   function reset() {
     resetBaseUrl();
@@ -36,7 +48,7 @@ export function BaseUrlSelector() {
             placeholder="http://localhost:3001"
             class="font-mono text-sm"
           />
-          <Button onClick={save} size="sm" variant={saved() ? "secondary" : "default"}>
+          <Button onClick={save} size="sm" variant={saved() ? "secondary" : "default"} disabled={!validUrl()}>
             <Save class="h-3.5 w-3.5" />
             {saved() ? "Saved" : "Save"}
           </Button>

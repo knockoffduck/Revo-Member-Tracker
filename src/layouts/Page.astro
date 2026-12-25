@@ -30,9 +30,7 @@ try {
       account = user.gymPreferences;
     }
   }
-} catch {
-  account = undefined;
-}
+} catch {}
 const siteUrl = process.env.PUBLIC_BASE_URL || process.env.ORIGIN || "https://revotracker.dvcklab.com";
 const pageUrl = new URL(canonical, siteUrl).toString();
 const fullTitle = title === "Revo Tracker" ? title : `${title} | Revo Tracker`;
@@ -175,11 +173,15 @@ const clock = new Intl.DateTimeFormat("en-AU", {
         </div>
         <TrackerNav
           path={Astro.url.pathname}
-          saved={Astro.url.searchParams.get("view") === "saved"}
+          saved={
+            Astro.url.searchParams.get("view") === "saved" ||
+            (Astro.url.searchParams.get("view") !== "all" &&
+              (account?.length ?? 0) > 0)
+          }
         />
         <div class="hidden lg:flex ml-auto items-center gap-2 text-sm text-muted-foreground">
           <Clock size={15} />
-          {clock} AWST
+          <span id="header-clock">{clock} AWST</span>
           <HeaderMenu admin={profile?.isAdmin} />
         </div>
         <div class="flex shrink-0 items-center gap-3">
@@ -296,6 +298,22 @@ const clock = new Intl.DateTimeFormat("en-AU", {
           history.back();
         }
       });
+      const clockEl = document.querySelector<HTMLElement>("#header-clock");
+      if (clockEl) {
+        const updateClock = () => {
+          clockEl.textContent =
+            new Intl.DateTimeFormat("en-AU", {
+              timeZone: "Australia/Perth",
+              weekday: "short",
+              day: "numeric",
+              month: "short",
+              hour: "numeric",
+              minute: "2-digit",
+            }).format(new Date()) + " AWST";
+        };
+        updateClock();
+        setInterval(updateClock, 60000);
+      }
       document
         .querySelector("#signout")
         ?.addEventListener("click", async () => {

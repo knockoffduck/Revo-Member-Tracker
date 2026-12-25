@@ -11,7 +11,7 @@
  * Usage: node scripts/fetch-streets.mjs [target]
  * Default target: .local-maps/australia.mbtiles
  */
-import { readFile, writeFile, open, rename, rm, stat } from "node:fs/promises";
+import { mkdir, readFile, writeFile, open, rename, rm, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -64,20 +64,20 @@ function verify(path) {
 const version = part + ".etag";
 async function download(retries = 6) {
   for (let attempt = 1; attempt <= retries; attempt++) {
-    const { etag, length } = await head();
-    let offset = await size(part);
-    const saved = await readFile(version, "utf8").catch(() => null);
-    if (saved !== etag || offset > length) {
-      await rm(part, { force: true });
-      await writeFile(version, etag);
-      offset = 0;
-    }
-    if (offset === length) return;
-    console.log(
-      `Attempt ${attempt}: ${(offset / 1024 ** 2).toFixed(1)} of ` +
-        `${(length / 1024 ** 2).toFixed(1)} MiB`,
-    );
     try {
+      const { etag, length } = await head();
+      let offset = await size(part);
+      const saved = await readFile(version, "utf8").catch(() => null);
+      if (saved !== etag || offset > length) {
+        await rm(part, { force: true });
+        await writeFile(version, etag);
+        offset = 0;
+      }
+      if (offset === length) return;
+      console.log(
+        `Attempt ${attempt}: ${(offset / 1024 ** 2).toFixed(1)} of ` +
+          `${(length / 1024 ** 2).toFixed(1)} MiB`,
+      );
       const res = await fetch(URL, {
         headers: offset ? { Range: `bytes=${offset}-`, "If-Range": etag } : {},
       });
@@ -124,9 +124,7 @@ async function download(retries = 6) {
 }
 
 let info = null;
-await import("node:fs/promises").then(({ mkdir }) =>
-  mkdir(dirname(target), { recursive: true }),
-);
+await mkdir(dirname(target), { recursive: true });
 try {
   info = verify(target);
   console.log(

@@ -34,6 +34,8 @@ test("the original club never appears in the snapshot", async () => {
     const data = await snapshot();
     expect(data.data.map((g) => g.gymName).sort()).toEqual(["Cockburn", "Success"]);
     const pinNames = pins(data).map((p) => p.name);
+    expect(pinNames).toContain("Cockburn");
+    expect(pinNames).toContain("Success");
     expect(pinNames).not.toContain("Cockburn (Original)");
   } finally {
     globalThis.fetch = originalFetch;

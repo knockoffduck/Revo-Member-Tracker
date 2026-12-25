@@ -6,6 +6,7 @@ import {
   CardTitle,
 } from "./Card";
 import { cn } from "@/lib/utils";
+import { getCrowdLevelMeta } from "./CrowdLevelBadge";
 import {
   dayBlocks,
   findTypicalWindow,
@@ -28,8 +29,9 @@ export type WeekDayOutlook = {
 
 function blockShade(pct: number | null): string {
   if (pct == null) return "bg-muted/40";
-  if (pct < 30) return "bg-emerald-500/25";
-  if (pct <= 70) return "bg-amber-500/25";
+  const { label } = getCrowdLevelMeta(pct);
+  if (label === "Quiet") return "bg-emerald-500/25";
+  if (label === "Moderate") return "bg-amber-500/25";
   return "bg-red-500/25";
 }
 
@@ -66,22 +68,18 @@ export function buildWeekOutlook(args: {
  * Seven-day planner: a heat strip per day (5am to 11pm in six blocks)
  * plus the quietest and peak windows in words. Each row selects a day. Falls back to a plain "not enough history" note.
  */
-export default function WeekPlanner({
-  selectedDate,
-  selectDate,
-  outlook,
-}: {
+export default function WeekPlanner(props: {
   selectedDate: string;
   selectDate: (date: string) => void;
   outlook: WeekDayOutlook[];
 }) {
-  const hasAnyHistory = outlook.some((day) => day.quietestLabel != null);
+  const hasAnyHistory = () => props.outlook.some((day) => day.quietestLabel != null);
 
   return (
     <Card class="w-full">
       <WeekPlannerHeader />
       <CardContent class="pt-0">
-        {!hasAnyHistory ? (
+        {!hasAnyHistory() ? (
           <p class="text-sm text-muted-foreground">
             Not enough history yet to map a typical week for this gym.
           </p>
@@ -89,22 +87,22 @@ export default function WeekPlanner({
           <>
             <div class="hidden grid-cols-[3.25rem_repeat(6,1fr)] gap-1 text-[11px] text-muted-foreground sm:grid">
               <span aria-hidden="true" />
-              {outlook[0].blocks.map((block) => (
+              {props.outlook[0]?.blocks.map((block) => (
                 <span class="text-center">{block.label}</span>
               ))}
             </div>
             <ul class="mt-2 space-y-1.5">
-              {outlook.map((day) => (
+              {props.outlook.map((day) => (
                 <li>
                   <button
                     type="button"
-                    onClick={() => selectDate(day.date)}
+                    onClick={() => props.selectDate(day.date)}
                     aria-current={
-                      day.date === selectedDate ? "date" : undefined
+                      day.date === props.selectedDate ? "date" : undefined
                     }
                     class={cn(
                       "grid w-full text-left grid-cols-1 gap-1.5 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[3.25rem_repeat(6,1fr)_10rem] sm:items-center",
-                      day.date === selectedDate
+                      day.date === props.selectedDate
                         ? "border-primary/40 bg-primary/5"
                         : "border-transparent",
                     )}

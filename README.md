@@ -67,7 +67,6 @@ BETTER_AUTH_SECRET="generate-a-long-random-secret"
 BETTER_AUTH_URL="http://localhost:4321"
 PUBLIC_BASE_URL="http://localhost:4321"
 DATA_API="http://localhost:3001"
-TRACKER_API_URL="http://localhost:3001"
 ADMIN_API_URLS="http://localhost:3001"
 ADMIN_API_TOKEN=""
 RESEND_API_KEY=""
@@ -105,11 +104,11 @@ Everything lives in PostgreSQL 18:
 - `tracker_state`: cached directory data, scrape history and audit reports.
 - `user`, `session`, `account`, `verification`: Better Auth tables. The `user` table also carries `gym_preferences` and an `is_admin` flag.
 
-Schema SQL lives in [`../api/migration/schema.sql`](../api/migration/schema.sql) and [`scripts/auth-postgres.sql`](scripts/auth-postgres.sql).
+Schema SQL lives in [`../Revo-Tracker-API/migration/schema.sql`](../Revo-Tracker-API/migration/schema.sql) and [`scripts/auth-postgres.sql`](scripts/auth-postgres.sql).
 
 ## API Endpoints
 
-- `ANY /api/auth/[...all]` — Better Auth handler (sign up/in/out, session, delete user, change email/password).
+- `ANY /api/auth/[...all]` — Better Auth session, sign-out and delete-user handler; direct email/password auth routes are blocked in favour of the account endpoints.
 - `POST /api/account/sign-in`, `POST /api/account/sign-up` — validated and rate-limited auth endpoints used by the forms.
 - `POST /api/account/email`, `POST /api/account/password` — account updates.
 - `GET|POST /api/account/gym-preferences` — read/update the signed-in user's gym preferences.
@@ -119,7 +118,7 @@ Schema SQL lives in [`../api/migration/schema.sql`](../api/migration/schema.sql)
 - `POST|PATCH|DELETE /api/admin/gyms` — admin gym CRUD.
 - `POST /api/updates` — admin announcement creation.
 - `POST /api/support` — Resend-backed support form.
-- `POST /api/refresh` — clears in-process history caches.
+- `POST /api/refresh` — clears in-process history caches (unauthenticated, rate-limited by a two-second cooldown).
 - `GET /sitemap.xml`, `GET /robots.txt`, `GET /opengraph-image.png`.
 
-Historical data and live snapshots are fetched from the consolidated data service (`DATA_API` / `TRACKER_API_URL`, normally `http://data:4111`).
+Historical data and live snapshots are fetched from the consolidated data service (`DATA_API`, normally `http://data:4111`).

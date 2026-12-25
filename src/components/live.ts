@@ -46,10 +46,16 @@ export function refreshLive<T>(
     const tick = () => {
       if (!document.hidden) void refresh();
     };
-    const manual = (event: Event) =>
-      void (manualLoad?.() ?? refresh()).then(
-        (event as CustomEvent<(ok: boolean) => void>).detail,
+    const manual = (event: Event) => {
+      const livePromise = refresh();
+      const manualPromise = manualLoad?.();
+      void Promise.all([livePromise, manualPromise ?? Promise.resolve(true)]).then(
+        ([liveOk, manualOk]) =>
+          (event as CustomEvent<(ok: boolean) => void>).detail(
+            manualOk !== false && (manualPromise !== undefined || liveOk),
+          ),
       );
+    };
     const interval = setInterval(tick, 60000);
     document.addEventListener("visibilitychange", tick);
     document.addEventListener(manualEvent, manual);

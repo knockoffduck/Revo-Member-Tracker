@@ -8,7 +8,7 @@ Hosted at `revotracker.dvcklab.com`. See `README.md` for the product overview, `
 ```bash
 bun install
 # .env must define DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL, PUBLIC_BASE_URL,
-# DATA_API, TRACKER_API_URL, ADMIN_API_URLS, ADMIN_API_TOKEN and optional RESEND_API_KEY
+# DATA_API, ADMIN_API_URLS, ADMIN_API_TOKEN and optional RESEND_API_KEY
 bun run dev        # http://localhost:4321
 bun run typecheck  # astro check
 bun run test       # bun test tests
@@ -52,11 +52,11 @@ Database: PostgreSQL via `DATABASE_URL`. `bun run typecheck`, `bun run lint` (al
 - **`gymPreferences` is read directly from the `user` table** in `src/lib/session.ts` because it is not a Better Auth `additionalFields` entry. `isAdmin` is an additional field.
 - **Admin access** is enforced in `src/middleware.ts` for `/admin` paths, and again inside admin API routes via `requireAdmin()` in `src/lib/session.ts`. In development (`NODE_ENV === "development"`) admin pages bypass the session check, matching the old Next layout.
 - **CSP and security headers** are set on every response by `src/middleware.ts`. External fetches in browser code must be same-origin or go through `/api/admin/proxy`; Caddy only reverse-proxies and caches fonts.
-- **Astro CSRF origin checking is disabled** (`security.checkOrigin: false` in `astro.config.mjs`) to match the old API behavior. Sensitive endpoints enforce their own origin checks (`gym-preferences`, admin user mutations) and Better Auth validates its own origins.
+- Astro CSRF origin checking is enabled (`security.checkOrigin: true` in `astro.config.mjs`); sensitive endpoints also enforce their own origin checks (`gym-preferences`, admin mutations) and Better Auth validates its own origins.
 - **Bot filter/rate limiter** in `src/middleware.ts` blocks `curl`, Playwright, etc. unless `TRUSTED_IPS` includes the address. Use a browser-like User-Agent for manual checks against the Compose stack. It is in-process memory, not shared across replicas.
 - **Rate limits** in `src/lib/security.ts`: sign-up 5/15m, sign-in 10/15m. They are per-instance.
 - **`/api/admin/proxy`** maps the public `https://revotrackerapi.dvcklab.com` base URL to `DATA_API` server-side; allowed base URLs are controlled by `ADMIN_API_URLS`. Admin UI default comes from `ADMIN_API_URLS` (skipping internal `data`/`web` hosts) or `PUBLIC_ADMIN_API_URL`.
-- **Data service endpoints** in the Astro app: `/snapshot`, `/gyms/replay`, `/gyms/:id/:date`, `/admin/*` come from the sibling `../api` worktree. Keep `DATA_API`/`TRACKER_API_URL` pointed at it.
+- **Data service endpoints** in the Astro app: `/snapshot`, `/gyms/replay`, `/gyms/:id/:date`, `/admin/*` come from the sibling `../Revo-Tracker-API` worktree. Keep `DATA_API` pointed at it.
 - **Database helpers** in `src/lib/server/tracker-db.ts` use `pg.Pool`; schema SQL is in `../api/migration/schema.sql` and `scripts/auth-postgres.sql`. There is no migrations directory.
 - **Service worker** is `public/sw.js` (cache version v9); it skips `/api/`, `/auth/`, search/form query URLs, and caches static assets. Update the version when static caching changes.
 - **Docker**: root `Dockerfile` is a multi-stage Bun/Node 24 build; runtime starts `dist/server/entry.mjs` on `PORT=4110`, non-root `node`. `compose.solid.yml` runs PostgreSQL + data + web + Caddy (`:4120`). Production files live in `deploy/oracle/`; the `accounts.env` file is still used as the web service env file for compatibility.

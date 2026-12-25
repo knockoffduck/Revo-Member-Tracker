@@ -33,7 +33,7 @@ export default function Detail(initial: Props) {
   const saved = new Map<string, { expires: number; rows: ChartReading[] }>();
   const day = () => dayjs(date());
   const shift = (delta: number) => day().add(delta, "day").format("YYYY-MM-DD");
-  const last = () => dayjs(p.today).add(7, "day").format("YYYY-MM-DD");
+  const last = () => dayjs(p.today).add(6, "day").format("YYYY-MM-DD");
   const week = createMemo(() => {
     const { today, gym, trends } = p;
     const upcoming = Array.from({ length: 7 }, (_, i) => {
@@ -73,7 +73,10 @@ export default function Detail(initial: Props) {
           if (request === key) setView({ date: selected, rows });
           return true;
         },
-        () => false,
+        () => {
+          if (request === key) setFailed(true);
+          return false;
+        },
       );
     },
   );

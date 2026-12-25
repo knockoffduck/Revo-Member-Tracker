@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { gymAccess } from "../lib/gym-hours";
+import { test } from "bun:test";
+import { gymAccess } from "../src/lib/gym-hours";
 
 function closed(
   gymName: string,
@@ -23,11 +23,11 @@ test("local weekday, weekend and daylight saving", () => {
   assert.ok(!closed("Chadstone", "2026-06-11T19:00Z"));
   assert.ok(closed("Chadstone", "2026-06-12T11:00Z"));
 });
-test("dated exceptions expire at local midnight", () => {
-  assert.ok(closed("Canning Vale", "2026-12-14T15:59Z", "Australia/Perth"));
-  assert.ok(!closed("Canning Vale", "2026-12-14T16:00Z", "Australia/Perth"));
-  assert.ok(closed("Forest Hill", "2026-12-15T12:59Z"));
-  assert.ok(!closed("Forest Hill", "2026-12-15T13:00Z"));
+test("former refit closure notices have expired", () => {
+  for (const name of ["Canning Vale", "Forest Hill"]) {
+    assert.ok(!closed(name, "2026-12-15T12:59Z"));
+    assert.ok(!closed(name, "2026-12-25T00:00Z", "Australia/Perth"));
+  }
 });
 test("24-hour and unverified gyms remain visible", () => {
   for (const name of ["Mirrabooka", "Cockburn (Original)", "New gym"])

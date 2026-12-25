@@ -3,6 +3,7 @@ import type { ChartReading, GymTrend } from "./fetchData";
 import { movedTo } from "./revo-location";
 import { gymAccess } from "./gym-hours";
 import { location, type ReplayPin } from "./replay-map";
+import { safeTimeZone } from "./timezone";
 type Club = {
   id: string;
   name: string;
@@ -23,7 +24,6 @@ type Raw = {
     gym_id: string;
     count: number;
     percentage: number | null;
-    ratio: number;
   }[];
   hours: Record<string, ReplayPin["series"]>;
 };
@@ -41,7 +41,13 @@ async function get<T>(path: string): Promise<T> {
   return r.json();
 }
 export async function snapshot() {
-  const { timestamp, gyms, records, hours } = await get<Raw>("/snapshot");
+  const [snapshotData, counter] = await Promise.all([
+    get<Raw>("/snapshot"),
+    get<{ reachable: boolean; checkedAt?: string }>("/gyms/counter-status").catch(
+      () => null,
+    ),
+  ]);
+  const { timestamp, gyms, records, hours } = snapshotData;
   const meta = new Map(gyms.map((g) => [g.id, g]));
   const data: Gym[] = records
     .flatMap((r) => {
@@ -55,7 +61,6 @@ export async function snapshot() {
           gymName: g.name,
           count: r.count,
           percentage: r.percentage,
-          ratio: r.ratio,
           areaSize: g.area_size,
           squatRacks: g.Squat_Racks,
           address: g.address,
@@ -82,7 +87,7 @@ export async function snapshot() {
       stale: ageMinutes >= 20,
       ageMinutes,
       updatedAt: timestamp,
-      upstream: null,
+      upstream: counter,
     },
   };
 }
@@ -94,7 +99,7 @@ export function pins(s: Awaited<ReturnType<typeof snapshot>>): ReplayPin[] {
   return s.data.flatMap((g) => {
     const position = location(g);
     if (!position) return [];
-    const timeZone = g.timezone;
+    const timeZone = safeTimeZone(g.timezone);
     if (!clocks.has(timeZone)) {
       const stamp = new Date(s.timestamp.replace(" ", "T"));
       const date = new Intl.DateTimeFormat("en-AU", {

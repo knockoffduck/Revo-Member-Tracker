@@ -17,11 +17,7 @@ function normalizePreferences(value: unknown): string[] {
     : [];
 }
 
-export async function getSession(headers: Headers) {
-  return auth.api.getSession({ headers });
-}
-
-export async function getGymPreferencesForUser(userId: string) {
+async function getGymPreferencesForUser(userId: string) {
   const rows = await db
     .select({ gymPreferences: user.gymPreferences })
     .from(user)
@@ -54,13 +50,4 @@ export async function requireAdmin(headers: Headers) {
     throw new Error("Forbidden");
   }
   return session;
-}
-
-export async function isAdmin(headers: Headers) {
-  try {
-    await requireAdmin(headers);
-    return true;
-  } catch {
-    return false;
-  }
 }

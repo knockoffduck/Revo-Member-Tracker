@@ -1,10 +1,16 @@
-import { createAnnouncementDb } from "../src/lib/server/tracker-db";
+import { announcementExists, createAnnouncementDb } from "../src/lib/server/tracker-db";
+
+const title = "Welcome to the new Updates Tab!";
 
 async function seed() {
   console.log("Seeding announcement...");
   try {
+    if (await announcementExists(title)) {
+      console.log("Announcement already exists; skipping.");
+      return;
+    }
     await createAnnouncementDb({
-      title: "Welcome to the new Updates Tab!",
+      title,
       content: `
 # Welcome!
 
@@ -23,8 +29,8 @@ Stay tuned for more updates.
     console.log("Announcement seeded successfully!");
   } catch (error) {
     console.error("Error seeding announcement:", error);
+    process.exitCode = 1;
   }
-  process.exit(0);
 }
 
 seed();

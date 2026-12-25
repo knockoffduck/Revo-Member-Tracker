@@ -1,8 +1,7 @@
 // Cache static assets only. Always request fresh navigation HTML because
 // the same browser can switch between signed-in users.
-const VERSION = "v9";
+const VERSION = "v10";
 const STATIC_CACHE = `revo-static-${VERSION}`;
-const PAGE_CACHE = `revo-pages-${VERSION}`;
 
 const OFFLINE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -16,22 +15,12 @@ const OFFLINE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"
   a{margin-top:.5rem;color:#fafafa;font-size:.9rem}
 </style></head><body><div class="wrap">
 <strong style="font-size:1.05rem">Revo Tracker is offline</strong>
-<p>No connection right now. The last page you viewed will load once you are back online.</p>
+<p>No connection right now. Check your connection and try again.</p>
 <a href="/">Retry</a></div></body></html>`;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
-      // Precache the shell so the very next cold open has something to paint.
-      // Key by absolute URL string: the Cache API rejects put() for requests in
-      // "navigate" mode, and a string key is always stored as a plain GET.
-      const cache = await caches.open(PAGE_CACHE);
-      await Promise.allSettled(
-        ["/manifest.json"].map(async (path) => {
-          const res = await fetch(path, { credentials: "same-origin" });
-          if (res.ok) await cache.put(new URL(path, self.location.origin).href, res);
-        }),
-      );
       await self.skipWaiting();
     })(),
   );
@@ -40,7 +29,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([STATIC_CACHE, PAGE_CACHE]);
+      const keep = new Set([STATIC_CACHE]);
       const keys = await caches.keys();
       await Promise.all(
         keys.filter((k) => k.startsWith("revo-") && !keep.has(k)).map((k) => caches.delete(k)),
@@ -50,12 +39,10 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-self.addEventListener("message", (event) => {
-  if (event.data === "SKIP_WAITING") self.skipWaiting();
-});
-
 function isCacheable(res) {
-  return res && res.ok && res.type !== "opaque" && !res.redirected;
+  if (!res || !res.ok || res.type === "opaque" || res.redirected) return false;
+  const cacheControl = res.headers.get("cache-control") ?? "";
+  return !/(?:^|,)\s*(?:private|no-store)\b/i.test(cacheControl);
 }
 
 async function cacheFirst(event, request, cacheName) {
@@ -92,10 +79,11 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept dynamic/auth/RSC traffic.
+  // Never intercept dynamic/auth traffic or raster map tiles that may change.
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/auth/") ||
+    url.pathname.startsWith("/tiles/") ||
     // Search results and form outcomes must never replace the default page.
     ((url.pathname === "/gyms" || url.pathname === "/support") && url.search !== "")
   ) {

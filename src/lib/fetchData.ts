@@ -5,5 +5,5 @@ export type DataFreshness = {
   ageMinutes: number;
   stale: boolean;
   updatedAt: string;
-  upstream: { reachable: boolean } | null;
+  upstream: { reachable: boolean; checkedAt?: string } | null;
 };

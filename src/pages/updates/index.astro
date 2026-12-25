@@ -2,11 +2,15 @@
 import Page from "../../layouts/Page.astro";
 import { UpdateCard } from "../../components/UpdateCard";
 import { getCurrentUser } from "../../lib/session";
-import { getPublishedAnnouncements } from "../../lib/server/tracker-db";
-const updates = await getPublishedAnnouncements().catch((error) => {
+import { getPublishedAnnouncements, type TrackerAnnouncement } from "../../lib/server/tracker-db";
+let updates: TrackerAnnouncement[] = [];
+let loadFailed = false;
+try {
+  updates = await getPublishedAnnouncements();
+} catch (error) {
   console.error("Error fetching announcements:", error);
-  return [];
-});
+  loadFailed = true;
+}
 const user = await getCurrentUser(Astro.request.headers).catch(() => null);
 const admin = Boolean(user?.isAdmin);
 ---
@@ -29,7 +33,9 @@ const admin = Boolean(user?.isAdmin);
       )}
     </div>
     <div class="space-y-6">
-      {updates.length > 0 ? (
+      {loadFailed ? (
+        <div class="py-12 text-center text-destructive">Updates are unavailable right now. Please try again soon.</div>
+      ) : updates.length > 0 ? (
         updates.map((update) => (
           <UpdateCard
             title={update.title}

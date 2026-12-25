@@ -11,13 +11,14 @@ import floorPlans from "../../lib/floor-plans.json";
 import Detail from "../../components/Detail";
 import GymInfoCard from "../../components/GymInfoCard";
 import Nearby from "../../components/Nearby";
+import { safeTimeZone } from "../../lib/timezone";
 const moved = movedTo(Astro.params.name || "");
 if (moved) return Astro.redirect("/gyms/" + encodeURIComponent(moved), 301);
 const s = await snapshot();
 const gym = s.data.find((g) => g.gymName === Astro.params.name);
 if (!gym) return new Response("Gym not found", { status: 404 });
 const today = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: gym.timezone,
+  timeZone: safeTimeZone(gym.timezone),
 }).format(s.fetchedAt);
 const { rows, trends } = await detail(gym.gymId, today);
 const plan = (floorPlans as Record<string, string>)[revoSlug(gym.gymName)];

@@ -124,16 +124,3 @@ export function Switch(
     />
   );
 }
-
-export function Card(props: { class?: string; children?: JSX.Element }) {
-  return (
-    <div
-      class={cn(
-        "rounded-xl border bg-card text-card-foreground shadow-sm",
-        props.class,
-      )}
-    >
-      {props.children}
-    </div>
-  );
-}

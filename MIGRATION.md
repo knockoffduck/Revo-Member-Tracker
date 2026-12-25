@@ -35,7 +35,7 @@ For a preview reachable over Tailscale and the LAN, add `-f compose.lan.yml` and
 
 The data service scrapes immediately on startup and then every five minutes, enriches gym metadata every two days, refreshes trends hourly and archives readings older than 90 days weekly. Use the admin diagnostics endpoints or `/gyms/stats/update` and `/gyms/trends/generate` for manual runs.
 
-Open http://localhost:4120, or the Tailscale/LAN address from compose.lan.yml. Without compose.streets.yml the map falls back to the bundled Natural Earth outline and approximate suburb labels. The older raster route still works through TILE_DIR plus LOCAL_TILES=true for an XYZ PNG dataset, but the vector archive is the intended local street layer. Optional legacy features also need PocketBase admin configuration, ADMIN_API_TOKEN and RESEND_API_KEY.
+Open http://localhost:4120, or the Tailscale/LAN address from compose.lan.yml. Without compose.streets.yml the map falls back to the bundled Natural Earth outline and approximate suburb labels. The legacy raster route remains available through TILE_DIR plus LOCAL_TILES=true for an XYZ PNG dataset; compose.solid.yml forwards LOCAL_TILES to the web service. Optional integrations use ADMIN_API_TOKEN and RESEND_API_KEY.
 
 ## Next.js retirement
 

@@ -36,35 +36,35 @@ export default function Replay(initial: {
     if (!data.all.length) throw Error("No readings");
     apply(reconcile(data));
   });
-  const all = live.all;
+  const all = () => live.all;
   const { has: isFavorite, toggle: toggleFavorite, names } = favorites();
   const regions = createMemo(() =>
-    [...new Set(all.map((g) => g.state))].sort().map((state) => {
-      const members = all.filter((g) => g.state === state);
+    [...new Set(all().map((g) => g.state))].sort().map((state) => {
+      const members = all().filter((g) => g.state === state);
       return { state, members, ...mainCluster(state, members) };
     }),
   );
-  const home = all.find((g) => g.name === "Mirrabooka") ?? all[0];
+  const home = all().find((g) => g.name === "Mirrabooka") ?? all()[0];
   const [target, jump] = createSignal<{ state: string; gym?: string }>({
     state: "",
   });
   const [id, setId] = createSignal(home.id);
   const [slot, setSlot] = createSignal<number | null>(null);
   onMount(() => {
-    const first = all.find((g) => names().includes(g.name));
+    const first = all().find((g) => names().includes(g.name));
     if (first) setId(first.id);
   });
   const region = createMemo(() =>
     regions().find((r) => r.state === target().state),
   );
-  const gyms = createMemo(() => region()?.members ?? all);
+  const gyms = createMemo(() => region()?.members ?? all());
   const picked = createMemo(
     () => gyms().find((g) => g.id === id()) ?? gyms()[0],
   );
   const now = () => picked().series.length - 1;
   const hour = () => Math.min(slot() ?? now(), now());
   function select(id: string) {
-    const gym = all.find((g) => g.id === id);
+    const gym = all().find((g) => g.id === id);
     if (!gym) return;
     if (gym.state !== picked().state) setSlot(null);
     setId(id);
@@ -155,7 +155,7 @@ export default function Replay(initial: {
                 setSlot(null);
               }}
             >
-              Australia <small>{all.length}</small>
+              Australia <small>{all().length}</small>
             </button>
             {regions().map((r) => (
               <button
