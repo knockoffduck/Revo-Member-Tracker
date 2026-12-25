@@ -1,7 +1,6 @@
 ---
 import "../style.css";
 import "../styles/replay.css";
-import "../styles/map.css";
 import TrackerNav from "../components/TrackerNav";
 import Footer from "../components/Footer";
 import HeaderMenu from "../components/HeaderMenu.astro";
@@ -27,6 +26,12 @@ Astro.response.headers.set(
 );
 if (!hasSessionCookie) Astro.response.headers.set("Vary", "Cookie");
 const detail = /^\/gyms\/[^/]+\/?$/.test(Astro.url.pathname);
+const needsToaster =
+  Astro.url.pathname === "/account" ||
+  Astro.url.pathname.startsWith("/account/") ||
+  Astro.url.pathname.startsWith("/auth/") ||
+  Astro.url.pathname === "/admin" ||
+  Astro.url.pathname.startsWith("/admin/");
 let profile: { name: string; email: string; isAdmin?: boolean } | undefined;
 let account: string[] | undefined;
 try {
@@ -253,7 +258,7 @@ const clock = dateTimeFormat("en-AU", {
       <slot />
     </main>
     <Footer />
-    <Toaster client:load />
+    {needsToaster && <Toaster client:load />}
     <script>
       if ("serviceWorker" in navigator) {
         const notifyAuth = () =>
