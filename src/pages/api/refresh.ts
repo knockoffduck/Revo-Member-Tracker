@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { clearGymHistoryCaches } from "../../lib/server/gym-history";
+import { clearPageCache } from "../../lib/server/page-cache";
 
 const MIN_INTERVAL_MS = 2000;
 let lastClearedAt = 0;
@@ -10,6 +11,7 @@ export const POST: APIRoute = async () => {
   if (cleared) {
     lastClearedAt = now;
     clearGymHistoryCaches();
+    clearPageCache();
   }
   return Response.json(
     { ok: true, cleared, at: new Date(now).toISOString() },

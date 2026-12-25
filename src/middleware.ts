@@ -1,5 +1,9 @@
 import { defineMiddleware } from "astro:middleware";
 import { getCurrentUser } from "./lib/session";
+import {
+  getCachedResponse,
+  isCacheablePageRequest,
+} from "./lib/server/page-cache";
 
 interface IpRecord {
   count: number;
@@ -360,6 +364,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
         }),
       );
     }
+  }
+
+  if (isCacheablePageRequest(request, pathname)) {
+    const cacheKey = pathname + url.search;
+    return applySecurityHeaders(
+      await getCachedResponse(cacheKey, () => next()),
+    );
   }
 
   return applySecurityHeaders(await next());
