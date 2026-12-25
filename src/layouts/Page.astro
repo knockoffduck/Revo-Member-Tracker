@@ -33,6 +33,7 @@ try {
 } catch {
   account = undefined;
 }
+if (profile) Astro.response.headers.set("X-Revo-Auth", "1");
 const siteUrl = process.env.PUBLIC_BASE_URL || process.env.ORIGIN || "https://revotracker.dvcklab.com";
 const pageUrl = new URL(canonical, siteUrl).toString();
 const fullTitle = title === "Revo Tracker" ? title : `${title} | Revo Tracker`;
@@ -245,6 +246,15 @@ const clock = new Intl.DateTimeFormat("en-AU", {
     <Footer />
     <Toaster client:load />
     <script>
+      if ("serviceWorker" in navigator) {
+        const notifyAuth = () =>
+          navigator.serviceWorker.controller?.postMessage({
+            type: "AUTH_STATE",
+            value: document.body.hasAttribute("data-account"),
+          });
+        notifyAuth();
+        navigator.serviceWorker.addEventListener("controllerchange", notifyAuth);
+      }
       const menus =
         document.querySelectorAll<HTMLDetailsElement>("[data-menu]");
       function close(menu: HTMLDetailsElement) {
