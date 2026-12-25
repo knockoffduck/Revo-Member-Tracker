@@ -46,6 +46,13 @@ export function refreshLive<T>(
       (pending ??= load().finally(() => {
         pending = undefined;
       }));
+    const navigation = performance.getEntriesByType("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    // A cached navigation (SW or HTTP cache) may carry older SSR props; refresh
+    // once hydrated so the visible numbers catch up without waiting 60 s.
+    if (navigation && navigation.transferSize === 0 && navigation.duration > 0)
+      void refresh();
     const tick = () => {
       if (!document.hidden) void refresh();
     };

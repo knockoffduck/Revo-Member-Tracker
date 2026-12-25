@@ -1,7 +1,8 @@
-// Cache static assets only. Always request fresh navigation HTML because
-// the same browser can switch between signed-in users.
+// Cache static assets and stale-while-revalidate anonymous public pages.
+// Signed-in navigations bypass the page cache; see Page.astro auth handling.
 const VERSION = "v10";
 const STATIC_CACHE = `revo-static-${VERSION}`;
+const PAGE_CACHE = `revo-pages-${VERSION}`;
 
 const OFFLINE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -39,6 +40,18 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+let signedIn = false;
+
+self.addEventListener("message", (event) => {
+  if (event.data === "SKIP_WAITING") {
+    self.skipWaiting();
+    return;
+  }
+  if (event.data?.type === "AUTH_STATE") {
+    signedIn = Boolean(event.data.value);
+    if (signedIn) event.waitUntil?.(caches.delete(PAGE_CACHE));
+  }
+});
 function isCacheable(res) {
   if (!res || !res.ok || res.type === "opaque" || res.redirected) return false;
   const cacheControl = res.headers.get("cache-control") ?? "";
@@ -60,10 +73,53 @@ async function cacheFirst(event, request, cacheName) {
   }
 }
 
+const PAGE_PATHS = new Set([
+  "/",
+  "/gyms",
+  "/updates",
+  "/about",
+  "/how-to-use",
+  "/support",
+]);
+
+function isCacheablePage(pathname) {
+  return PAGE_PATHS.has(pathname) || /^\/gyms\/[^/]+$/.test(pathname);
+}
+
+function isCacheableHtml(res) {
+  if (!isCacheable(res)) return false;
+  const type = (res.headers.get("content-type") || "").toLowerCase();
+  if (!type.includes("text/html")) return false;
+  if (res.headers.has("set-cookie")) return false;
+  if (res.headers.get("x-revo-auth") === "1") return false;
+  return true;
+}
+
 // Account state can change between navigations, even on the same device.
-async function navigation(request) {
+// Anonymous public pages use stale-while-revalidate: cached HTML paints
+// immediately while a background fetch refreshes the entry for the next visit.
+async function navigation(event, request) {
+  const url = new URL(request.url);
+  const canCache =
+    !signedIn && url.search === "" && isCacheablePage(url.pathname);
+  const cache = canCache ? await caches.open(PAGE_CACHE) : null;
+  const cached = cache ? await cache.match(request) : undefined;
+
+  const network = fetch(request).then(async (res) => {
+    if (res.headers.get("x-revo-auth") === "1") {
+      await caches.delete(PAGE_CACHE);
+    } else if (cache && isCacheableHtml(res)) {
+      await cache.put(request, res.clone()).catch(() => {});
+    }
+    return res;
+  });
+
+  if (cached) {
+    event.waitUntil(network.catch(() => {}));
+    return cached;
+  }
   try {
-    return await fetch(request);
+    return await network;
   } catch {
     return new Response(OFFLINE_HTML, {
       status: 200,
@@ -101,6 +157,6 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate") {
-    event.respondWith(navigation(request));
+    event.respondWith(navigation(event, request));
   }
 });

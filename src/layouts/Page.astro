@@ -16,15 +16,21 @@ const {
   noindex = false,
   ogImage = "/opengraph-image.png",
 } = Astro.props;
-Astro.response.headers.set("Cache-Control", "private, no-store");
+const hasSessionCookie =
+  Astro.cookies.has("better-auth.session_token") ||
+  Astro.cookies.has("__Secure-better-auth.session_token");
+Astro.response.headers.set(
+  "Cache-Control",
+  hasSessionCookie
+    ? "private, no-store"
+    : "public, max-age=0, must-revalidate",
+);
+if (!hasSessionCookie) Astro.response.headers.set("Vary", "Cookie");
 const detail = /^\/gyms\/[^/]+\/?$/.test(Astro.url.pathname);
 let profile: { name: string; email: string; isAdmin?: boolean } | undefined;
 let account: string[] | undefined;
 try {
-  if (
-    Astro.cookies.has("better-auth.session_token") ||
-    Astro.cookies.has("__Secure-better-auth.session_token")
-  ) {
+  if (hasSessionCookie) {
     const user = await getCurrentUser(Astro.request.headers);
     if (user) {
       profile = user;
@@ -32,6 +38,7 @@ try {
     }
   }
 } catch {}
+if (profile) Astro.response.headers.set("X-Revo-Auth", "1");
 const siteUrl = process.env.PUBLIC_BASE_URL || process.env.ORIGIN || "https://revotracker.dvcklab.com";
 const pageUrl = new URL(canonical, siteUrl).toString();
 const fullTitle = title === "Revo Tracker" ? title : `${title} | Revo Tracker`;
@@ -248,6 +255,15 @@ const clock = dateTimeFormat("en-AU", {
     <Footer />
     <Toaster client:load />
     <script>
+      if ("serviceWorker" in navigator) {
+        const notifyAuth = () =>
+          navigator.serviceWorker.controller?.postMessage({
+            type: "AUTH_STATE",
+            value: document.body.hasAttribute("data-account"),
+          });
+        notifyAuth();
+        navigator.serviceWorker.addEventListener("controllerchange", notifyAuth);
+      }
       const menus =
         document.querySelectorAll<HTMLDetailsElement>("[data-menu]");
       function close(menu: HTMLDetailsElement) {
