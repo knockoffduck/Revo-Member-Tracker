@@ -40,12 +40,11 @@ export function mergeReplayPins(
         : { count: count ?? 0, percentage };
     const series = pin.series.slice();
     const slots = Math.max(1, rawSlots);
+    if (slots > series.length) return null;
     if (slots === series.length) {
       series[slots - 1] = current;
-    } else if (slots > series.length) {
-      while (series.length < slots - 1) series.push(null);
-      series.push(current);
     } else {
+      // New day: the server's series reset to the current hour.
       series.length = Math.max(0, slots - 1);
       series.push(current);
     }

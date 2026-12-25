@@ -33,14 +33,15 @@ test("mergeReplayPins updates current slot and preserves static pin fields", () 
   ]);
 });
 
-test("mergeReplayPins handles growth, rollover reset, removal and unknown pins", () => {
+test("mergeReplayPins handles rollover reset, removal and unknown pins", () => {
   const existing = [pin("a", [null, null, current(1)]), pin("b", [null, current(2)])];
-  const grown = mergeReplayPins(existing, {
-    clocks: [clock],
-    all: [["a", false, 4, 3, 6, 0]],
-  });
-  expect(grown?.map((p) => p.id)).toEqual(["a"]);
-  expect(grown?.[0].series).toEqual([null, null, current(1), current(3)]);
+  // Hour growth is left to a full refresh so the server's hourly rollup stays exact.
+  expect(
+    mergeReplayPins(existing, {
+      clocks: [clock],
+      all: [["a", false, 4, 3, 6, 0]],
+    }),
+  ).toBeNull();
 
   const reset = mergeReplayPins(existing, {
     clocks: [clock],
