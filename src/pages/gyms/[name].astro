@@ -1,6 +1,7 @@
 ---
 import Page from "../../layouts/Page.astro";
 import { snapshot, detail } from "../../lib/data";
+import { jsonHash } from "../../lib/server/hash";
 import type { Gym } from "../../app/gyms/_types";
 import {
   calculateDistance,
@@ -20,6 +21,7 @@ const today = new Intl.DateTimeFormat("sv-SE", {
   timeZone: gym.timezone,
 }).format(s.fetchedAt);
 const { rows, trends } = await detail(gym.gymId, today);
+const trendsHash = jsonHash(trends);
 const plan = (floorPlans as Record<string, string>)[revoSlug(gym.gymName)];
 function nearbyPosition(g: Gym) {
   return g.latitude && g.longitude
@@ -64,6 +66,7 @@ const nearby = centre
       now={s.fetchedAt}
       rows={rows}
       trends={trends}
+      trendsHash={trendsHash}
       freshness={s.freshness}
       floorPlan={plan ? "/plans/" + revoSlug(gym.gymName) : undefined}
     />

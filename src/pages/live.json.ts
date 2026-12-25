@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { snapshot, pins, detail } from "../lib/data";
+import { jsonHash } from "../lib/server/hash";
 export const GET: APIRoute = async ({ url }) => {
   const s = await snapshot();
   const { data, fetchedAt: now, freshness } = s;
@@ -11,8 +12,11 @@ export const GET: APIRoute = async ({ url }) => {
       timeZone: gym.timezone,
     }).format(now);
     const { rows, trends } = await detail(id, today);
+    const trendsHash = jsonHash(trends);
     return Response.json(
-      { gym, now, today, rows, trends, freshness },
+      url.searchParams.get("trendsHash") === trendsHash
+        ? { gym, now, today, rows, freshness, trendsHash }
+        : { gym, now, today, rows, trends, freshness, trendsHash },
       { headers: { "Cache-Control": "public,max-age=10" } },
     );
   }
