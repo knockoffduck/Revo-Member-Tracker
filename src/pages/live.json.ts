@@ -21,10 +21,40 @@ export const GET: APIRoute = async ({ url }) => {
       { headers: { "Cache-Control": "public,max-age=10" } },
     );
   }
+  if (url.searchParams.has("replay")) {
+    const all = pins(s);
+    if (!url.searchParams.has("current"))
+      return Response.json(
+        { all, freshness },
+        { headers: { "Cache-Control": "public,max-age=10" } },
+      );
+    const clocks: { time: string; date: string; zone: string }[] = [];
+    const clockIndex = new Map<string, number>();
+    const compact = all.map((pin) => {
+      const key = pin.time + "\u0000" + pin.date + "\u0000" + pin.zone;
+      let clock = clockIndex.get(key);
+      if (clock === undefined) {
+        clock = clocks.length;
+        clocks.push({ time: pin.time, date: pin.date, zone: pin.zone });
+        clockIndex.set(key, clock);
+      }
+      const current = pin.series[pin.series.length - 1] ?? null;
+      return [
+        pin.id,
+        pin.closed,
+        pin.series.length,
+        current?.count ?? null,
+        current?.percentage ?? null,
+        clock,
+      ];
+    });
+    return Response.json(
+      { all: compact, clocks, freshness },
+      { headers: { "Cache-Control": "public,max-age=10" } },
+    );
+  }
   return Response.json(
-    url.searchParams.has("replay")
-      ? { all: pins(s), freshness }
-      : { data, now, freshness },
+    { data, now, freshness },
     { headers: { "Cache-Control": "public,max-age=10" } },
   );
 };
