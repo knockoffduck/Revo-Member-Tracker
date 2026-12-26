@@ -13,10 +13,6 @@
 	@fonts path /replay/dm-sans.woff2 /replay/space-grotesk.woff2
 	header @fonts >Cache-Control "public, max-age=2592000"
 	route {
-		handle_path /tiles/* {
-			root * /srv/tiles
-			file_server
-		}
 		reverse_proxy {$WEB:revo-prod-web:4110} {
 			header_up X-Forwarded-Proto {$SCHEME:https}
 			header_up X-Forwarded-For {client_ip}

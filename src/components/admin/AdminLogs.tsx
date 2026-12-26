@@ -13,6 +13,8 @@ import { cn } from "../../lib/utils";
 import { JsonViewer } from "./JsonViewer";
 import { BaseUrlSelector } from "./BaseUrlSelector";
 import { baseUrl, buildProxyUrl, initBaseUrl } from "./base";
+import { LogRow } from "./LogRow";
+import { readSseData } from "./sse";
 
 type ScrapeSession = {
   timestamp: string;
@@ -24,9 +26,7 @@ type ScrapeSession = {
     member_count: number;
     percentage: number;
     state?: string;
-    postcode?: number;
     size?: number;
-    member_ratio?: number;
   }>;
 };
 type ServerLogLine = {
@@ -35,12 +35,6 @@ type ServerLogLine = {
   message: string;
   timestamp: string;
 };
-
-function formatTime(ts: string) {
-  const d = new Date(ts);
-  if (isNaN(d.getTime())) return ts;
-  return d.toLocaleTimeString("en-GB", { hour12: false });
-}
 
 export default function AdminLogs() {
   onMount(initBaseUrl);
@@ -226,6 +220,7 @@ function ServerLogStream() {
   const [filter, setFilter] = createSignal("");
   let abort: AbortController | null = null;
   let logRef: HTMLDivElement | undefined;
+  let streamSequence = 0;
 
   createEffect(() => {
     lines();
@@ -234,11 +229,11 @@ function ServerLogStream() {
   onCleanup(() => abort?.abort());
 
   async function start() {
+    const sequence = ++streamSequence;
     abort?.abort();
     const controller = new AbortController();
     abort = controller;
     setError(null);
-    setLines([]);
     setStreaming(true);
     try {
       const url = buildProxyUrl(baseUrl(), "/admin/logs/stream");
@@ -253,59 +248,39 @@ function ServerLogStream() {
         setStreaming(false);
         return;
       }
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      controller.signal.addEventListener("abort", () => reader.cancel());
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let idx;
-        while ((idx = buffer.indexOf("\n\n")) !== -1) {
-          const raw = buffer.slice(0, idx);
-          buffer = buffer.slice(idx + 2);
-          let data = "";
-          for (const line of raw.split("\n")) {
-            if (line.startsWith(":")) continue;
-            const colon = line.indexOf(":");
-            if (colon === -1) continue;
-            if (line.slice(0, colon).trim() === "data") {
-              const val = line.slice(colon + 1).trimStart();
-              data = data ? data + "\n" + val : val;
-            }
-          }
-          if (!data) continue;
-          try {
-            const payload = JSON.parse(data);
-            setLines((prev) =>
-              [
-                ...prev,
-                {
-                  level: payload.level ?? "stdout",
-                  stage: payload.stage,
-                  message: payload.message ?? data,
-                  timestamp: payload.timestamp ?? new Date().toISOString(),
-                },
-              ].slice(-5000),
-            );
-          } catch {
-            setLines((prev) =>
-              [
-                ...prev,
-                { level: "stdout", message: data, timestamp: new Date().toISOString() },
-              ].slice(-5000),
-            );
-          }
+      for await (const data of readSseData(res.body, controller.signal)) {
+        try {
+          const payload = JSON.parse(data);
+          setLines((prev) =>
+            [
+              ...prev,
+              {
+                level: payload.level ?? "stdout",
+                stage: payload.stage,
+                message: payload.message ?? data,
+                timestamp: payload.timestamp ?? new Date().toISOString(),
+              },
+            ].slice(-5000),
+          );
+        } catch {
+          setLines((prev) =>
+            [
+              ...prev,
+              { level: "stdout", message: data, timestamp: new Date().toISOString() },
+            ].slice(-5000),
+          );
         }
       }
     } catch (e) {
-      if ((e as Error).name !== "AbortError") setError((e as Error).message);
+      if (sequence === streamSequence && (e as Error).name !== "AbortError") {
+        setError((e as Error).message);
+      }
     } finally {
-      setStreaming(false);
+      if (sequence === streamSequence) setStreaming(false);
     }
   }
   function stop() {
+    streamSequence += 1;
     abort?.abort();
     setStreaming(false);
   }
@@ -356,17 +331,12 @@ function ServerLogStream() {
         }>
           <For each={filtered()}>
             {(l) => (
-              <div class="flex gap-2">
-                <span class="shrink-0 text-zinc-500">{formatTime(l.timestamp)}</span>
-                {l.stage && <span class="shrink-0 text-cyan-400">[{l.stage}]</span>}
-                <span class={cn(
-                  l.level === "error" && "text-red-400",
-                  l.level === "warn" && "text-yellow-300",
-                  l.level === "success" && "text-green-400",
-                  l.level === "stderr" && "text-orange-300",
-                  ["info", "stdout"].includes(l.level) && "text-zinc-100",
-                )}>{l.message}</span>
-              </div>
+              <LogRow
+                level={l.level}
+                stage={l.stage}
+                message={l.message}
+                timestamp={l.timestamp}
+              />
             )}
           </For>
         </Show>

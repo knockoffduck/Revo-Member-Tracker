@@ -43,7 +43,7 @@ run_sql() {
 }
 
 # 1. Count rows that will be archived.
-COUNT="$(run_sql "SELECT count(*) FROM ${TABLE} WHERE created < '${CUTOFF}';")"
+COUNT="$(run_sql "SELECT count(*) FROM ${TABLE} WHERE datetime(created) < datetime('${CUTOFF}');")"
 echo "Rows to archive: ${COUNT}"
 
 if [ "${COUNT}" -eq 0 ]; then
@@ -57,7 +57,7 @@ echo "Exporting to CSV..."
 sudo docker run --rm \
   -v "${VOLUME}":/data \
   -v "${ARCHIVE_DIR}":/out \
-  alpine sh -c "apk add --no-cache sqlite >/dev/null 2>&1; sqlite3 ${DB_PATH} '.headers on' '.mode csv' \"SELECT * FROM ${TABLE} WHERE created < '${CUTOFF}';\" > /out/${CSV_NAME}"
+  alpine sh -c "apk add --no-cache sqlite >/dev/null 2>&1; sqlite3 ${DB_PATH} '.headers on' '.mode csv' \"SELECT * FROM ${TABLE} WHERE datetime(created) < datetime('${CUTOFF}');\" > /out/${CSV_NAME}"
 
 # 3. Verify the exported data-row count. sqlite3 -csv emits a header line and a
 #    trailing newline, so data rows = total lines - 1.
@@ -79,7 +79,7 @@ echo "Archive written: ${ZIP_NAME} (${ZIP_SIZE})"
 
 # 5. Delete archived rows.
 echo "Deleting archived rows from ${TABLE}..."
-run_sql "DELETE FROM ${TABLE} WHERE created < '${CUTOFF}';"
+run_sql "DELETE FROM ${TABLE} WHERE datetime(created) < datetime('${CUTOFF}');"
 
 # 6. Reclaim disk space.
 echo "Running VACUUM (this may take a while on a large db)..."

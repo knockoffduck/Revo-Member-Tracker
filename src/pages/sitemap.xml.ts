@@ -10,6 +10,7 @@ export const GET: APIRoute = async () => {
   try {
     const gyms = await allTrackerGyms();
     gymEntries = gyms
+      .filter((gym) => gym.active)
       .map(
         (gym) =>
           `<url><loc>${baseUrl}/gyms/${encodeURIComponent(gym.name)}</loc><lastmod>${new Date().toISOString()}</lastmod><changefreq>hourly</changefreq><priority>0.8</priority></url>`,

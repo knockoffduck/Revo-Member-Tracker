@@ -1,4 +1,4 @@
-import { createSignal, createEffect, onMount, onCleanup } from "solid-js";
+import { createSignal, createEffect, onMount, onCleanup, untrack, on } from "solid-js";
 import { LocateFixed, Plus, Minus } from "lucide-solid";
 import L from "leaflet";
 import { localMap } from "./local-map";
@@ -74,14 +74,21 @@ export default function AustraliaMap(props: {
     observer.observe(node);
     map.on("zoomend", () => setZoom(map.getZoom()));
     const markers = L.layerGroup().addTo(map);
-    createEffect(() => {
-      const g = props.gyms.find((g) => g.id === props.target.gym);
-      if (g)
-        map.setView([g.lat, g.lng], Math.max(13, map.getZoom()), {
-          animate: false,
-        });
-      else fit();
-    });
+    createEffect(
+      on(
+        () => `${props.target.state}|${props.target.gym ?? ""}`,
+        () => {
+          const g = untrack(() => props.gyms).find(
+            (gym) => gym.id === props.target.gym,
+          );
+          if (g)
+            map.setView([g.lat, g.lng], Math.max(13, map.getZoom()), {
+              animate: false,
+            });
+          else untrack(fit);
+        },
+      ),
+    );
     createEffect(() => {
       const index = new Supercluster<{ gym: ReplayPin }>({
         radius: 74,

@@ -1,20 +1,26 @@
 import type { APIRoute } from "astro";
 import { z } from "zod";
-import { auth } from "../../../lib/auth";
-
-const passwordSchema = z
-  .string()
-  .min(10, { message: "Password must be at least 10 characters long" })
-  .regex(/[a-z]/, { message: "Password must include a lowercase letter" })
-  .regex(/[A-Z]/, { message: "Password must include an uppercase letter" })
-  .regex(/\d/, { message: "Password must include a number" });
+import { auth, isTrustedOrigin } from "../../../lib/auth";
+import { strongPasswordSchema } from "../../../lib/server/validation";
 
 const schema = z.object({
   currentPassword: z.string().min(1),
-  newPassword: passwordSchema,
+  newPassword: strongPasswordSchema,
 });
 
+function copySetCookie(source: Response, target: Headers) {
+  for (const cookie of source.headers.getSetCookie?.() ?? []) {
+    target.append("Set-Cookie", cookie);
+  }
+}
+
 export const POST: APIRoute = async ({ request }) => {
+  if (!isTrustedOrigin(request.headers.get("origin"))) {
+    return Response.json({ success: false, message: "Invalid origin" }, { status: 403 });
+  }
+  if (!request.headers.get("content-type")?.includes("application/json")) {
+    return Response.json({ success: false, message: "Invalid content type" }, { status: 415 });
+  }
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return Response.json(
@@ -37,12 +43,20 @@ export const POST: APIRoute = async ({ request }) => {
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      return Response.json({
-        success: false,
-        message: (error as { message?: string }).message || "Failed to update password",
-      });
+      return Response.json(
+        {
+          success: false,
+          message: (error as { message?: string }).message || "Failed to update password",
+        },
+        { status: response.status },
+      );
     }
-    return Response.json({ success: true, message: "Password updated successfully" });
+    const headers = new Headers();
+    copySetCookie(response, headers);
+    return Response.json(
+      { success: true, message: "Password updated successfully" },
+      { headers },
+    );
   } catch (error) {
     return Response.json(
       { success: false, message: (error as Error)?.message || "Failed to update password" },

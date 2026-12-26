@@ -42,7 +42,7 @@ export default function BestTimeVerdict({
     >
       <div class="absolute right-2 top-2">{children}</div>
       <div class="grid gap-4">
-        {percentage != null && crowd && (
+        {crowd && (
           <div
             class={cn("relative mx-auto w-full max-w-56", crowd.textClasses)}
           >
@@ -52,7 +52,7 @@ export default function BestTimeVerdict({
                   transform={`rotate(${-125 + (250 * i) / 99} 150 150)`}
                   d={`M150 14v${i % 5 ? 20 : 27}`}
                   stroke={
-                    i < Math.round(percentage)
+                    i < Math.round(percentage!)
                       ? "currentColor"
                       : "hsl(var(--secondary))"
                   }
@@ -76,7 +76,7 @@ export default function BestTimeVerdict({
                 class="text-5xl tracking-tight text-foreground"
                 style={{ "font-family": "Space,sans-serif" }}
               >
-                {Math.round(percentage)}%
+                {Math.round(percentage!)}%
               </strong>
               {crowd.label}
             </div>

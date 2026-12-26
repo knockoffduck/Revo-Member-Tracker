@@ -1,5 +1,10 @@
+import "../styles/map.css";
 import { createStore, reconcile } from "solid-js/store";
 import { refreshLive } from "./live";
+import {
+  mergeReplayPins,
+  type CompactReplayPayload,
+} from "../lib/replay-poll";
 import Stale from "./StaleDataBanner";
 import type { DataFreshness } from "../lib/fetchData";
 import {
@@ -32,39 +37,62 @@ export default function Replay(initial: {
   freshness: DataFreshness;
 }) {
   const [live, apply] = createStore({ ...initial });
-  refreshLive<typeof initial>("/live.json?replay", (data) => {
+  let loadingFull = false;
+  async function reloadFull() {
+    if (loadingFull) return;
+    loadingFull = true;
+    try {
+      const response = await fetch("/live.json?replay", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) return;
+      const full: typeof initial = await response.json();
+      if (full.all.length) apply(reconcile(full));
+    } catch {
+      // Keep the compact readings already on screen.
+    } finally {
+      loadingFull = false;
+    }
+  }
+  refreshLive<CompactReplayPayload>("/live.json?replay&current=1", (data) => {
     if (!data.all.length) throw Error("No readings");
-    apply(reconcile(data));
+    const merged = mergeReplayPins(live.all, data);
+    if (!merged) {
+      void reloadFull();
+      return;
+    }
+    apply(reconcile({ all: merged, freshness: data.freshness }));
   });
-  const all = live.all;
+  const all = () => live.all;
   const { has: isFavorite, toggle: toggleFavorite, names } = favorites();
   const regions = createMemo(() =>
-    [...new Set(all.map((g) => g.state))].sort().map((state) => {
-      const members = all.filter((g) => g.state === state);
+    [...new Set(all().map((g) => g.state))].sort().map((state) => {
+      const members = all().filter((g) => g.state === state);
       return { state, members, ...mainCluster(state, members) };
     }),
   );
-  const home = all.find((g) => g.name === "Mirrabooka") ?? all[0];
+  const home = all().find((g) => g.name === "Mirrabooka") ?? all()[0];
   const [target, jump] = createSignal<{ state: string; gym?: string }>({
     state: "",
   });
   const [id, setId] = createSignal(home.id);
   const [slot, setSlot] = createSignal<number | null>(null);
   onMount(() => {
-    const first = all.find((g) => names().includes(g.name));
+    const first = all().find((g) => names().includes(g.name));
     if (first) setId(first.id);
   });
   const region = createMemo(() =>
     regions().find((r) => r.state === target().state),
   );
-  const gyms = createMemo(() => region()?.members ?? all);
+  const gyms = createMemo(() => region()?.members ?? all());
   const picked = createMemo(
     () => gyms().find((g) => g.id === id()) ?? gyms()[0],
   );
   const now = () => picked().series.length - 1;
   const hour = () => Math.min(slot() ?? now(), now());
   function select(id: string) {
-    const gym = all.find((g) => g.id === id);
+    const gym = all().find((g) => g.id === id);
     if (!gym) return;
     if (gym.state !== picked().state) setSlot(null);
     setId(id);
@@ -155,7 +183,7 @@ export default function Replay(initial: {
                 setSlot(null);
               }}
             >
-              Australia <small>{all.length}</small>
+              Australia <small>{all().length}</small>
             </button>
             {regions().map((r) => (
               <button

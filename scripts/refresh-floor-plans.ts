@@ -27,7 +27,7 @@ async function refresh() {
   }
 
   if (!Object.keys(plans).length) throw new Error("No floor plans found, check the Revo sitemap");
-  await writeFile(new URL("../lib/floor-plans.json", import.meta.url), JSON.stringify(plans, null, 2) + "\n");
+  await writeFile(new URL("../src/lib/floor-plans.json", import.meta.url), JSON.stringify(plans, null, 2) + "\n");
   console.log(`Found ${Object.keys(plans).length} plans across ${gyms.length} gyms`);
 }
 

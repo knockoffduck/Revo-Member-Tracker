@@ -7,33 +7,29 @@ const inputStyles =
 const SUPPORT_EMAIL = "support@revotracker.dvcklab.com";
 type Status = "idle" | "sending" | "sent" | "error";
 
-export default function SupportForm(props: { initialStatus?: Status }) {
+export default function SupportForm(props: { initialStatus?: "idle" | "sent" | "error" }) {
   const [status, setStatus] = createSignal<Status>(props.initialStatus ?? "idle");
   const [error, setError] = createSignal(
     props.initialStatus === "error"
       ? `We could not send your message. Please email ${SUPPORT_EMAIL}.`
       : "",
   );
-  let openedAt = Date.now();
   let formRef: HTMLFormElement | undefined;
   let successRef: HTMLDivElement | undefined;
 
   onMount(() => {
-    openedAt = Date.now();
     if (status() === "sent") successRef?.focus();
   });
 
   async function handleSubmit(event: SubmitEvent) {
     event.preventDefault();
-    if (!formRef?.checkValidity()) {
-      formRef?.reportValidity();
-      return;
-    }
+    if (!formRef) return;
+    // Read the form before disabling controls; Solid disables them
+    // synchronously and disabled fields are omitted from FormData.
+    const body = Object.fromEntries(new FormData(formRef).entries());
     setStatus("sending");
     setError("");
     try {
-      const body = Object.fromEntries(new FormData(formRef).entries());
-      body._elapsed = String(Date.now() - openedAt);
       const response = await fetch("/api/support", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -85,6 +81,8 @@ export default function SupportForm(props: { initialStatus?: Status }) {
     >
       <form
         ref={formRef}
+        method="post"
+        action="/api/support"
         onSubmit={handleSubmit}
         class="flex h-full flex-col rounded-[22px] bg-background/50 p-8 sm:p-10"
       >
@@ -92,7 +90,6 @@ export default function SupportForm(props: { initialStatus?: Status }) {
           <label for="_honey">Leave this field empty</label>
           <input type="text" id="_honey" name="_honey" tabIndex={-1} autocomplete="off" />
         </div>
-        <input type="hidden" name="_elapsed" value="0" />
         <div class="mb-8">
           <h3 class="mb-2 text-2xl font-semibold tracking-tight">Send a message</h3>
           <p class="text-sm text-muted-foreground">

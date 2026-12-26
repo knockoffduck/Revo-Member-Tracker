@@ -34,10 +34,6 @@ const fixture = createServer((req, res) => {
     res.end(JSON.stringify({ timestamp, gyms: [gym], records: [record], hours: {} }));
     return;
   }
-  if (url.pathname === "/gyms/replay") {
-    res.end(JSON.stringify({ until: Date.now(), data: {} }));
-    return;
-  }
   if (url.pathname.startsWith("/gyms/")) {
     res.end(JSON.stringify({ rows: [], trends: [] }));
     return;
@@ -56,7 +52,6 @@ const child = spawn(process.execPath, ["dist/server/entry.mjs"], {
     HOST: host,
     PORT: String(port),
     DATA_API: upstream,
-    TRACKER_API_URL: upstream,
     DATABASE_URL: "postgresql://build:build@127.0.0.1:1/build",
     BETTER_AUTH_SECRET: "local-test-only-long-secret-never-deploy",
     BETTER_AUTH_URL: base,
@@ -93,9 +88,12 @@ try {
   }
   const refreshed = await fetch(base + "/api/refresh", {
     method: "POST",
-    headers: { "user-agent": "Mozilla/5.0 test" },
+    headers: { "user-agent": "Mozilla/5.0 test", origin: base },
   });
   assert.equal(refreshed.status, 200);
+  const refreshBody = await refreshed.json();
+  assert.equal(refreshBody.ok, true);
+  assert.equal(typeof refreshBody.cleared, "boolean");
   console.log("Live map, gym list, gym detail and refresh routes rendered with fixture data");
 } finally {
   child.kill();

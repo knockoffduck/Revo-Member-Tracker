@@ -4,10 +4,9 @@ import { cn } from "@/lib/utils";
 
 interface DevNoteProps {
   className?: string;
-  variant?: "compact" | "full";
 }
 
-export function DevNote({ className, variant = "full" }: DevNoteProps) {
+export function DevNote({ className }: DevNoteProps) {
   return (
     <div class={cn("flex flex-col items-center gap-2", className)}>
       <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
@@ -17,8 +16,7 @@ export function DevNote({ className, variant = "full" }: DevNoteProps) {
       </div>
       <p
         class={cn(
-          "text-muted-foreground leading-relaxed text-center font-medium",
-          variant === "compact" ? "text-xs max-w-xs" : "text-sm max-w-md",
+          "text-muted-foreground leading-relaxed text-center font-medium text-xs max-w-xs",
         )}
       >
         This app is 100% ad-free and maintained by{" "}

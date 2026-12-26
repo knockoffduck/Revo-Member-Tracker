@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { z } from "zod";
+import { isTrustedOrigin } from "../../lib/auth";
 import { createAnnouncementDb } from "../../lib/server/tracker-db";
 import { requireAdmin } from "../../lib/session";
 
@@ -13,8 +14,18 @@ const announcementSchema = z.object({
 export const POST: APIRoute = async ({ request }) => {
   try {
     await requireAdmin(request.headers);
-  } catch {
-    return Response.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  } catch (error) {
+    const status = (error as Error).message === "Forbidden" ? 403 : 401;
+    return Response.json(
+      { success: false, error: status === 403 ? "Forbidden" : "Unauthorized" },
+      { status },
+    );
+  }
+  if (!isTrustedOrigin(request.headers.get("origin"))) {
+    return Response.json({ success: false, error: "Invalid origin" }, { status: 403 });
+  }
+  if (!request.headers.get("content-type")?.includes("application/json")) {
+    return Response.json({ success: false, error: "Invalid content type" }, { status: 415 });
   }
   const parsed = announcementSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

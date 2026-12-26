@@ -38,7 +38,7 @@ The isolated production import matched all 58 users, 58 credentials, 224 session
 
 The initial source contained 2,163,620 readings across 86 gym IDs, including the moved location. PostgreSQL stored 2,163,617 unique gym and timestamp pairs. The six original conflicting records are in tracker_reading_conflicts. Every key and non-conflicting value was checked against the bulk import. After the rolling reconciliation the first backup contained 2,163,703 readings and 84 trend records.
 
-The staged service passed the 16-route smoke check, mobile and desktop navigation, maps, chart and font checks, WebKit WA map navigation, foreground service worker registration and an anonymous access check. The old Next.js static files were retained during the service worker v7 to v8 transition; the new app uses service worker v9 and no longer needs them.
+The staged service passed the 16-route smoke check, mobile and desktop navigation, maps, chart and font checks, WebKit WA map navigation, foreground service worker registration and an anonymous access check. The old Next.js static files were retained during the service worker v7 to v8 transition; the new app uses service worker v10 and no longer needs them.
 
 ## Blood backend
 

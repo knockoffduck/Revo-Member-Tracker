@@ -44,8 +44,6 @@ function Banner({
   freshness: DataFreshness;
   className?: string;
 }) {
-  if (!freshness.stale) return null;
-
   const upstreamDown = freshness.upstream?.reachable === false;
   const age = formatFreshnessAge(freshness.ageMinutes);
 

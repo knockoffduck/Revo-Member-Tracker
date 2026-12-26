@@ -32,8 +32,9 @@ try {
     squatRacks: r.Squat_Racks,
     lastUpdated: r.last_updated,
   }));
-} catch (err) {
-  loadError = (err as Error)?.message || "Failed to load gyms";
+} catch (error) {
+  console.error("Failed to load gyms", error);
+  loadError = "Failed to load gyms";
 }
 ---
 

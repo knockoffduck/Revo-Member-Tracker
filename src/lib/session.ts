@@ -1,8 +1,3 @@
-import { eq } from "drizzle-orm";
-import { db } from "../db";
-import { user } from "../db/schema";
-import { auth } from "./auth";
-
 export type SessionUser = {
   id: string;
   email: string;
@@ -11,17 +6,42 @@ export type SessionUser = {
   gymPreferences: string[];
 };
 
+const SESSION_COOKIE_NAMES: Record<string, true> = {
+  "better-auth.session_token": true,
+  "__Secure-better-auth.session_token": true,
+};
+
 function normalizePreferences(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string")
     : [];
 }
 
+export function hasSessionCookie(headers: Headers): boolean {
+  const cookie = headers.get("cookie");
+  if (!cookie) return false;
+  for (const part of cookie.split(/[;,]/)) {
+    const index = part.indexOf("=");
+    const name = (index === -1 ? part : part.slice(0, index)).trim();
+    if (Object.hasOwn(SESSION_COOKIE_NAMES, name)) return true;
+  }
+  return false;
+}
+
+// Auth/DB modules are dynamically imported so anonymous requests never load
+// better-auth, drizzle-orm or pg; static imports pull them into the SSR module graph.
 export async function getSession(headers: Headers) {
+  if (!hasSessionCookie(headers)) return null;
+  const { auth } = await import("./auth");
   return auth.api.getSession({ headers });
 }
 
 export async function getGymPreferencesForUser(userId: string) {
+  const [{ eq }, { db }, { user }] = await Promise.all([
+    import("drizzle-orm"),
+    import("../db"),
+    import("../db/schema"),
+  ]);
   const rows = await db
     .select({ gymPreferences: user.gymPreferences })
     .from(user)
@@ -32,7 +52,7 @@ export async function getGymPreferencesForUser(userId: string) {
 export async function getCurrentUser(
   headers: Headers,
 ): Promise<SessionUser | null> {
-  const session = await auth.api.getSession({ headers }).catch(() => null);
+  const session = await getSession(headers).catch(() => null);
   const sessionUser = session?.user;
   if (!sessionUser) return null;
 
@@ -42,15 +62,15 @@ export async function getCurrentUser(
     id: sessionUser.id,
     email: sessionUser.email,
     name: sessionUser.name ?? "",
-    isAdmin: Boolean((sessionUser as { isAdmin?: boolean }).isAdmin),
+    isAdmin: Boolean("isAdmin" in sessionUser && sessionUser.isAdmin),
     gymPreferences,
   };
 }
 
 export async function requireAdmin(headers: Headers) {
-  const session = await auth.api.getSession({ headers });
+  const session = await getSession(headers);
   if (!session?.user) throw new Error("Unauthorized");
-  if (!(session.user as { isAdmin?: boolean }).isAdmin) {
+  if (!("isAdmin" in session.user && session.user.isAdmin)) {
     throw new Error("Forbidden");
   }
   return session;
