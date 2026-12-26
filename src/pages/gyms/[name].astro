@@ -22,8 +22,9 @@ if (!gym) return new Response("Gym not found", { status: 404 });
 const today = dateTimeFormat("sv-SE", {
   timeZone: safeTimeZone(gym.timezone),
 }).format(s.fetchedAt);
-const { rows, trends } = await detail(gym.gymId, today);
-const trendsHash = jsonHash(trends);
+ const { rows, trends } = await detail(gym.gymId, today);
+ const trendsHash = jsonHash(trends);
+ const rowsHash = jsonHash(rows);
 const plan = (floorPlans as Record<string, string>)[revoSlug(gym.gymName)];
 function nearbyPosition(g: Gym) {
   return g.latitude && g.longitude
@@ -67,6 +68,7 @@ const nearby = centre
       today={today}
       now={s.fetchedAt}
       rows={rows}
+      rowsHash={rowsHash}
       trends={trends}
       trendsHash={trendsHash}
       freshness={s.freshness}

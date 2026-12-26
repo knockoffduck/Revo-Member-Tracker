@@ -38,6 +38,7 @@ const detailPayload = {
 
 beforeEach(() => {
   clearDataCaches();
+  detailPayload.rows = [{ created: "2026-12-25T00:00:00Z", count: 5 }];
   globalThis.fetch = async (url) => {
     const target = String(url);
     if (target.endsWith("/snapshot")) {
@@ -80,6 +81,48 @@ test("gym poll omits unchanged trends and is >50x smaller", async () => {
   expect(lite.gym.gymName).toBe("Belmont");
   expect(lite.freshness.updatedAt).toBe("2026-12-25 00:00:00.000Z");
   expect(liteText.length * 50).toBeLessThan(fullText.length);
+});
+
+test("gym poll omits unchanged rows and trends for a compact heartbeat", async () => {
+  const first = await (
+    await GET({ url: new URL("http://test/live.json?gym=10245554") })
+  ).json();
+  expect(first.rows).toEqual(detailPayload.rows);
+  expect(typeof first.rowsHash).toBe("string");
+  const fullSize = JSON.stringify(first).length;
+
+  const lite = await (
+    await GET({
+      url: new URL(
+        "http://test/live.json?gym=10245554&rowsHash=" +
+          encodeURIComponent(first.rowsHash) +
+          "&trendsHash=" +
+          encodeURIComponent(first.trendsHash),
+      ),
+    })
+  ).json();
+  expect(lite.rows).toBeUndefined();
+  expect(lite.trends).toBeUndefined();
+  expect(lite.rowsHash).toBe(first.rowsHash);
+  expect(lite.trendsHash).toBe(first.trendsHash);
+  expect(lite.gym.gymName).toBe("Belmont");
+  expect(JSON.stringify(lite).length * 10).toBeLessThan(fullSize);
+
+  detailPayload.rows.push({ created: "2026-12-25T00:15:00Z", count: 9 });
+  clearDataCaches();
+  const changed = await (
+    await GET({
+      url: new URL(
+        "http://test/live.json?gym=10245554&rowsHash=" +
+          encodeURIComponent(first.rowsHash) +
+          "&trendsHash=" +
+          encodeURIComponent(first.trendsHash),
+      ),
+    })
+  ).json();
+  expect(changed.rows.length).toBe(2);
+  expect(changed.rowsHash).not.toBe(first.rowsHash);
+  expect(changed.trends).toBeUndefined();
 });
 
 test("changed trends or mismatched hash returns full trends", async () => {
