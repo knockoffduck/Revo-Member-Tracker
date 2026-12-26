@@ -4,6 +4,7 @@ import {
   getCachedResponse,
   isCacheablePageRequest,
 } from "./lib/server/page-cache";
+import { compressResponse } from "./lib/server/compress";
 
 interface IpRecord {
   count: number;
@@ -326,7 +327,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
     pathname.startsWith("/manifest") ||
     pathname.match(/\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?|pbf)$/)
   ) {
-    return applySecurityHeaders(await next());
+    return applySecurityHeaders(
+      await compressResponse(
+        await next(),
+        request.headers.get("accept-encoding"),
+        pathname,
+      ),
+    );
   }
 
   const ip = getClientIp(request);
@@ -367,9 +374,19 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (isCacheablePageRequest(request, pathname)) {
     const cacheKey = pathname + url.search;
     return applySecurityHeaders(
-      await getCachedResponse(cacheKey, () => next()),
+      await getCachedResponse(
+        cacheKey,
+        () => next(),
+        request.headers.get("accept-encoding"),
+      ),
     );
   }
 
-  return applySecurityHeaders(await next());
+  return applySecurityHeaders(
+    await compressResponse(
+      await next(),
+      request.headers.get("accept-encoding"),
+      pathname,
+    ),
+  );
 });

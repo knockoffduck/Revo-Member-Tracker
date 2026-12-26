@@ -1,3 +1,13 @@
+import {
+  addVary,
+  applyEncoding,
+  compressBody,
+  isCompressibleType,
+  MIN_COMPRESS_BYTES,
+  pickEncoding,
+  type ContentEncoding,
+} from "./compress";
+
 const DEFAULT_TTL_MS = 5_000;
 const MIN_TTL_MS = 1_000;
 const MAX_TTL_MS = 60_000;
@@ -31,6 +41,7 @@ type CachedResponseData = {
   status: number;
   statusText: string;
   headers: [string, string][];
+  variants?: Partial<Record<ContentEncoding, Uint8Array<ArrayBuffer>>>;
 };
 
 type CacheEntry = {
@@ -39,7 +50,11 @@ type CacheEntry = {
 };
 
 export type PageCache = {
-  get(key: string, load: () => Response | Promise<Response>): Promise<Response>;
+  get(
+    key: string,
+    load: () => Response | Promise<Response>,
+    acceptEncoding?: string | null,
+  ): Promise<Response>;
   clear(): void;
   readonly size: number;
 };
@@ -74,15 +89,54 @@ function buildHeaders(entries: [string, string][]) {
   return headers;
 }
 
-function toResponse(data: CachedResponseData) {
+function encodeCachedBody(
+  data: CachedResponseData,
+  acceptEncoding: string | null | undefined,
+) {
+  if (!acceptEncoding || data.body.byteLength < MIN_COMPRESS_BYTES)
+    return { body: data.body, encoding: undefined };
+  const contentType =
+    data.headers.find(([name]) => name.toLowerCase() === "content-type")?.[1] ??
+    "";
+  if (!isCompressibleType(contentType))
+    return { body: data.body, encoding: undefined };
+  const encoding = pickEncoding(acceptEncoding);
+  if (!encoding) return { body: data.body, encoding: undefined };
+  const variants = (data.variants ??= {});
+  let compressed = variants[encoding];
+  if (!compressed) {
+    compressed = compressBody(data.body, encoding);
+    variants[encoding] = compressed;
+  }
+  return { body: compressed, encoding };
+}
+
+function toResponse(
+  data: CachedResponseData,
+  acceptEncoding?: string | null,
+) {
   const nullBodyStatus =
     data.status === 204 || data.status === 205 || data.status === 304;
-  const body =
-    nullBodyStatus || data.body.byteLength === 0 ? null : data.body;
+  const headers = buildHeaders(data.headers);
+  let body = nullBodyStatus || data.body.byteLength === 0 ? null : data.body;
+  if (body) {
+    const contentType =
+      data.headers.find(([name]) => name.toLowerCase() === "content-type")?.[1] ??
+      "";
+    const canEncode =
+      data.body.byteLength >= MIN_COMPRESS_BYTES &&
+      isCompressibleType(contentType);
+    const encoded = canEncode
+      ? encodeCachedBody(data, acceptEncoding)
+      : { body: data.body, encoding: undefined };
+    body = encoded.body;
+    if (canEncode) addVary(headers);
+    if (encoded.encoding) applyEncoding(headers, encoded.encoding);
+  }
   return new Response(body, {
     status: data.status,
     statusText: data.statusText,
-    headers: buildHeaders(data.headers),
+    headers,
   });
 }
 
@@ -158,18 +212,22 @@ export function createPageCache(config: PageCacheConfig = {}): PageCache {
     return data;
   }
 
-  async function get(key: string, load: () => Response | Promise<Response>) {
+  async function get(
+    key: string,
+    load: () => Response | Promise<Response>,
+    acceptEncoding?: string | null,
+  ) {
     const cached = read(key);
-    if (cached) return toResponse(cached);
+    if (cached) return toResponse(cached, acceptEncoding);
 
     const pending = inFlight.get(key);
-    if (pending) return toResponse(await pending);
+    if (pending) return toResponse(await pending, acceptEncoding);
 
     const loadGeneration = generation;
     const promise = loadAndCapture(key, load, loadGeneration);
     inFlight.set(key, promise);
     try {
-      return toResponse(await promise);
+      return toResponse(await promise, acceptEncoding);
     } finally {
       if (inFlight.get(key) === promise) inFlight.delete(key);
     }
@@ -238,8 +296,9 @@ function getDefaultCache() {
 export function getCachedResponse(
   key: string,
   load: () => Response | Promise<Response>,
+  acceptEncoding?: string | null,
 ) {
-  return getDefaultCache().get(key, load);
+  return getDefaultCache().get(key, load, acceptEncoding);
 }
 
 export function clearPageCache() {
