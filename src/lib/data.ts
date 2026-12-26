@@ -1,6 +1,7 @@
 import type { Gym } from "../app/gyms/_types";
 import type { ChartReading, GymTrend } from "./fetchData";
 import { movedTo } from "./revo-location";
+import { getPostcodeCoordinates } from "./postcodeData";
 import { gymAccess } from "./gym-hours";
 import { location, type ReplayPin } from "./replay-map";
 import { safeTimeZone } from "./timezone";
@@ -274,6 +275,7 @@ async function loadSnapshot(): Promise<SnapshotPayload> {
     .flatMap((r) => {
       const g = meta.get(r.gym_id);
       if (!g || movedTo(g.name)) return [];
+      const suburb = getPostcodeCoordinates(g.postcode)?.suburb ?? "";
       return [
         {
           id: r.id,
@@ -286,6 +288,7 @@ async function loadSnapshot(): Promise<SnapshotPayload> {
           squatRacks: g.Squat_Racks,
           address: g.address,
           postcode: g.postcode,
+          suburb,
           state: g.state,
           latitude: g.latitude,
           longitude: g.longitude,

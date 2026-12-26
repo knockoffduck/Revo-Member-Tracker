@@ -10,7 +10,6 @@ import {
 import { gymAccess } from "../lib/gym-hours";
 import { getCrowdLevelMeta } from "./crowd-level";
 import { sortGyms } from "../lib/sortGyms";
-import { getPostcodeCoordinates } from "../lib/postcodeData";
 import type { DataFreshness } from "../lib/fetchData";
 import { applyDirectoryPoll, type CompactDirectoryPoll } from "../lib/live-poll";
 import {
@@ -211,6 +210,18 @@ export default function Directory(initial: {
     );
     return [...sortGyms(eligible, sort), ...missing];
   });
+  const searchText = createMemo(() => {
+    const map = new Map<string, string>();
+    for (const g of props.data) {
+      map.set(
+        g.id,
+        [g.gymName, g.address, g.state, g.postcode, g.suburb]
+          .join(" ")
+          .toLowerCase(),
+      );
+    }
+    return map;
+  });
   const visibleIds = createMemo(() => {
     const s = settings();
     const query = s.query.toLowerCase();
@@ -229,20 +240,7 @@ export default function Directory(initial: {
       if (s.selectedState !== "All States" && s.selectedState !== g.state)
         continue;
       if (isShowingFavorites() && !isFavorite(g.gymName)) continue;
-      if (
-        query &&
-        ![
-          g.gymName,
-          g.address,
-          g.state,
-          g.postcode,
-          getPostcodeCoordinates(g.postcode)?.suburb,
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(query)
-      )
-        continue;
+      if (query && !searchText().get(g.id)?.includes(query)) continue;
       ids.add(g.id);
     }
     return ids;
