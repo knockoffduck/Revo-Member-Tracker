@@ -19,21 +19,7 @@ export default function GymRow(props: {
         aria-pressed={props.saved}
         onClick={() => toggle(name)}
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="19"
-          height="19"
-          viewBox="0 0 24 24"
-          fill={props.saved ? "currentColor" : "none"}
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="lucide lucide-heart lucide-icon"
-          aria-hidden="true"
-        >
-          <path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" />
-        </svg>
+        <span class="row-icon fav-icon" aria-hidden="true" />
       </button>
       <a
         href={"/gyms/" + encodeURIComponent(name)}
@@ -72,21 +58,7 @@ export default function GymRow(props: {
             />
           </span>
         </span>
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="17"
-          height="17"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="lucide lucide-chevron-right lucide-icon text-muted-foreground"
-          aria-hidden="true"
-        >
-          <path d="m9 18 6-6-6-6" />
-        </svg>
+        <span class="row-icon chevron-icon text-muted-foreground" aria-hidden="true" />
       </a>
     </div>
   );
