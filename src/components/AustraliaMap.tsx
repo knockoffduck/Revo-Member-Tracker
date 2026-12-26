@@ -1,5 +1,5 @@
 import { createSignal, createEffect, onMount, onCleanup, untrack, on } from "solid-js";
-import { LocateFixed, Plus, Minus } from "lucide-solid";
+import { LocateFixed, Map as MapIcon, Plus, Minus } from "lucide-solid";
 import L from "leaflet";
 import { localMap } from "./local-map";
 import Supercluster from "supercluster";
@@ -18,6 +18,10 @@ export default function AustraliaMap(props: {
   const [status, setStatus] = createSignal<"loading" | "error" | "ready">(
     "ready",
   );
+  const [hasStreets, setHasStreets] = createSignal(false);
+  const [streetsLoaded, setStreetsLoaded] = createSignal(false);
+  const [streetsLoading, setStreetsLoading] = createSignal(false);
+  let showStreets = () => {};
   function fit() {
     const points = mainCluster(props.target.state, props.gyms).points;
     if (points.length)
@@ -30,6 +34,8 @@ export default function AustraliaMap(props: {
   }
   onMount(() => {
     let active = true;
+    let overview: (() => void) | undefined;
+    let loadingStreets = false;
     map = L.map(node, {
       zoomControl: false,
       minZoom: 3,
@@ -40,7 +46,7 @@ export default function AustraliaMap(props: {
         [6, 179],
       ],
     }).setView([-27, 134], 4);
-    function addLayer(layer: L.GridLayer) {
+    function addLayer(layer: L.GridLayer, onReady?: (ok: boolean) => void) {
       if (!active) return;
       let failed = false;
       layer
@@ -51,16 +57,42 @@ export default function AustraliaMap(props: {
         .on("tileerror", () => {
           failed = true;
         })
-        .on("load", () => setStatus(failed ? "error" : "ready"))
+        .on("load", () => {
+          if (failed) map.removeLayer(layer);
+          setStatus(failed ? "error" : "ready");
+          onReady?.(!failed);
+        })
         .addTo(map);
     }
-    if (document.body.hasAttribute("data-streets")) {
-      setStatus("loading");
-      void import("./street-map")
-        .then(({ streetLayer }) => addLayer(streetLayer()))
-        .catch(() => {
-          if (active) setStatus("error");
-        });
+    const streetTiles = document.body.hasAttribute("data-streets");
+    setHasStreets(streetTiles);
+    if (streetTiles) {
+      overview = localMap(map);
+      showStreets = () => {
+        if (!active || loadingStreets || streetsLoaded()) return;
+        loadingStreets = true;
+        setStreetsLoading(true);
+        setStatus("loading");
+        const done = (ok: boolean) => {
+          if (!active) return;
+          loadingStreets = false;
+          setStreetsLoading(false);
+          if (ok) {
+            overview?.();
+            overview = undefined;
+            setStreetsLoaded(true);
+          }
+        };
+        void import("./street-map")
+          .then(({ streetLayer }) => {
+            if (!active) return;
+            addLayer(streetLayer(), done);
+          })
+          .catch(() => {
+            if (active) setStatus("error");
+            done(false);
+          });
+      };
     } else if (document.body.hasAttribute("data-tiles")) {
       addLayer(
         L.tileLayer("/tiles/{z}/{x}/{y}.png", {
@@ -69,7 +101,7 @@ export default function AustraliaMap(props: {
             '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
         }),
       );
-    } else localMap(map);
+    } else overview = localMap(map);
     const observer = new ResizeObserver(() => map.invalidateSize());
     observer.observe(node);
     map.on("zoomend", () => setZoom(map.getZoom()));
@@ -177,6 +209,7 @@ export default function AustraliaMap(props: {
     });
     onCleanup(() => {
       active = false;
+      overview?.();
       observer.disconnect();
       map.remove();
     });
@@ -192,6 +225,17 @@ export default function AustraliaMap(props: {
         </div>
       )}
       <div class="map-tools">
+        {hasStreets() && (
+          <button
+            type="button"
+            aria-label={streetsLoaded() ? "Street map shown" : "Show street map"}
+            title={streetsLoaded() ? "Street map shown" : "Show street map"}
+            disabled={streetsLoading() || streetsLoaded()}
+            onClick={() => showStreets()}
+          >
+            <MapIcon size={18} />
+          </button>
+        )}
         <button
           aria-label="Zoom in"
           disabled={zoom() >= 18}
