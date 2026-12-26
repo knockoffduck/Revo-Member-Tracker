@@ -1,7 +1,7 @@
 @font-face {
   font-family: DM;
   src: url("../assets/dm-sans.woff2");
-  font-weight: 100 1000;
+  font-weight: 400 800;
   font-display: fallback;
 }
 .tracker {
