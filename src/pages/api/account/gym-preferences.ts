@@ -5,9 +5,9 @@ import { db } from "../../../db";
 import { user } from "../../../db/schema";
 import { isTrustedOrigin } from "../../../lib/auth";
 import { getCurrentUser } from "../../../lib/session";
+import { snapshot } from "../../../lib/data";
 
 const headers = { "Cache-Control": "private, no-store" };
-const dataApi = () => process.env.DATA_API || "http://127.0.0.1:4111";
 
 export const GET: APIRoute = async ({ request }) => {
   const current = await getCurrentUser(request.headers);
@@ -32,15 +32,17 @@ export const POST: APIRoute = async ({ request }) => {
     .max(20)
     .safeParse(await request.json().catch(() => null));
   if (!parsed.success) return new Response(null, { status: 400 });
-  const response = await fetch(dataApi() + "/snapshot", {
-    cache: "no-store",
-    signal: AbortSignal.timeout(4000),
-  });
-  if (!response.ok) return new Response(null, { status: 503 });
-  const names = new Set(
-    (await response.json()).gyms.map((gym: { name: string }) => gym.name),
-  );
-  if (parsed.data.some((name) => !names.has(name)))
+  let names: Set<string>;
+  try {
+    names = new Set((await snapshot()).data.map((gym) => gym.gymName));
+  } catch {
+    return new Response(null, { status: 503 });
+  }
+  if (
+    parsed.data.some(
+      (name) => !names.has(name) && !current.gymPreferences.includes(name),
+    )
+  )
     return new Response(null, { status: 400 });
   await db
     .update(user)
