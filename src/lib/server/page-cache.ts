@@ -34,6 +34,8 @@ export type PageCacheConfig = {
   maxEntries?: number;
   maxBodyBytes?: number;
   now?: () => number;
+  /** Content-type substrings eligible for caching. Defaults to HTML pages. */
+  cacheableTypes?: readonly string[];
 };
 
 type CachedResponseData = {
@@ -158,6 +160,7 @@ export function createPageCache(config: PageCacheConfig = {}): PageCache {
     Math.floor(config.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES),
   );
   const now = config.now ?? (() => Date.now());
+  const cacheableTypes = config.cacheableTypes ?? ["text/html"];
 
   const entries = new Map<string, CacheEntry>();
   const inFlight = new Map<string, Promise<CachedResponseData>>();
@@ -199,10 +202,10 @@ export function createPageCache(config: PageCacheConfig = {}): PageCache {
       statusText: response.statusText,
       headers: captureHeaders(response.headers),
     };
-    const contentType = response.headers.get("content-type") ?? "";
+    const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
     const cacheable =
       data.status === 200 &&
-      contentType.toLowerCase().includes("text/html") &&
+      cacheableTypes.some((type) => contentType.includes(type)) &&
       !hasSetCookie(response.headers) &&
       body.byteLength > 0 &&
       body.byteLength <= maxBodyBytes;
@@ -286,11 +289,39 @@ export function isCacheablePageRequest(request: Request, pathname?: string) {
   );
 }
 
+export function isCacheableDataPath(pathname: string) {
+  return (
+    pathname === "/live.json" ||
+    pathname === "/api/db/gyminfo" ||
+    pathname === "/api/db/gym-history" ||
+    pathname === "/sitemap.xml" ||
+    /^\/history\/[^/]+\/\d{4}-\d{2}-\d{2}$/.test(pathname)
+  );
+}
+
+export function isCacheableDataRequest(request: Request, pathname?: string) {
+  const path = pathname ?? new URL(request.url).pathname;
+  return (
+    request.method === "GET" &&
+    isCacheableDataPath(path) &&
+    !hasSessionCookie(request)
+  );
+}
+
 let defaultCache: PageCache | null = null;
+let dataCache: PageCache | null = null;
 
 function getDefaultCache() {
   if (!defaultCache) defaultCache = createPageCache();
   return defaultCache;
+}
+
+function getDataCache() {
+  if (!dataCache)
+    dataCache = createPageCache({
+      cacheableTypes: ["application/json", "application/xml", "text/xml"],
+    });
+  return dataCache;
 }
 
 export function getCachedResponse(
@@ -301,6 +332,15 @@ export function getCachedResponse(
   return getDefaultCache().get(key, load, acceptEncoding);
 }
 
+export function getCachedDataResponse(
+  key: string,
+  load: () => Response | Promise<Response>,
+  acceptEncoding?: string | null,
+) {
+  return getDataCache().get(key, load, acceptEncoding);
+}
+
 export function clearPageCache() {
   defaultCache?.clear();
+  dataCache?.clear();
 }

@@ -96,7 +96,7 @@ export async function compressResponse(
     });
   }
 
-  const cacheableStatic = cacheKey?.startsWith("/_astro/") === true;
+  const cacheableStatic = cacheKey?.startsWith("/assets/") === true;
   const staticKey = cacheableStatic
     ? [
         cacheKey,

@@ -1,7 +1,9 @@
 import { defineMiddleware } from "astro:middleware";
 import { getCurrentUser } from "./lib/session";
 import {
+  getCachedDataResponse,
   getCachedResponse,
+  isCacheableDataRequest,
   isCacheablePageRequest,
 } from "./lib/server/page-cache";
 import { compressResponse } from "./lib/server/compress";
@@ -318,7 +320,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const pathname = url.pathname;
   if (
-    pathname.startsWith("/_astro/") ||
+    pathname.startsWith("/assets/") ||
     pathname.startsWith("/@") ||
     pathname.startsWith("/src/") ||
     pathname.startsWith("/favicon") ||
@@ -327,6 +329,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
     pathname.startsWith("/manifest") ||
     pathname.match(/\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?|pbf)$/)
   ) {
+    if (isCacheableDataRequest(request, pathname)) {
+      return applySecurityHeaders(
+        await getCachedDataResponse(
+          pathname + url.search,
+          () => next(),
+          request.headers.get("accept-encoding"),
+        ),
+      );
+    }
     return applySecurityHeaders(
       await compressResponse(
         await next(),
@@ -375,6 +386,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const cacheKey = pathname + url.search;
     return applySecurityHeaders(
       await getCachedResponse(
+        cacheKey,
+        () => next(),
+        request.headers.get("accept-encoding"),
+      ),
+    );
+  }
+  if (isCacheableDataRequest(request, pathname)) {
+    const cacheKey = pathname + url.search;
+    return applySecurityHeaders(
+      await getCachedDataResponse(
         cacheKey,
         () => next(),
         request.headers.get("accept-encoding"),

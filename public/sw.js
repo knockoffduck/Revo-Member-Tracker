@@ -1,6 +1,6 @@
 // Cache static assets and stale-while-revalidate anonymous public pages.
 // Signed-in navigations bypass the page cache; see Page.astro auth handling.
-const VERSION = "v10";
+const VERSION = "v11";
 const STATIC_CACHE = `revo-static-${VERSION}`;
 const PAGE_CACHE = `revo-pages-${VERSION}`;
 
@@ -147,7 +147,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (
-    url.pathname.startsWith("/_astro/") ||
+    url.pathname.startsWith("/assets/") ||
     url.pathname.startsWith("/favicons/") ||
     url.pathname.startsWith("/splash/") ||
     /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?|ttf)$/i.test(url.pathname)
