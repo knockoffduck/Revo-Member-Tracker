@@ -11,6 +11,10 @@ export default function GymFloorPlan(props: {
     "closed" | "loading" | "ready" | "error"
   >("closed");
   const [zoomed, setZoomed] = createSignal(false);
+  const warm = () => {
+    const image = new Image();
+    image.src = props.src;
+  };
 
   return (
     <>
@@ -18,6 +22,9 @@ export default function GymFloorPlan(props: {
         class="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-sm hover:bg-accent hover:text-accent-foreground"
         href={props.src}
         aria-haspopup="dialog"
+        onPointerEnter={warm}
+        onPointerDown={warm}
+        onFocus={warm}
         onClick={(event) => {
           if (
             event.metaKey ||
