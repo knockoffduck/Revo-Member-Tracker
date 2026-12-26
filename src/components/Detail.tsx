@@ -3,6 +3,10 @@ import { ChevronLeft, ChevronRight } from "lucide-solid";
 import dayjs from "dayjs";
 import type { Gym } from "../app/gyms/_types";
 import type { ChartReading, GymTrend, DataFreshness } from "../lib/fetchData";
+import {
+  expandGymTrends,
+  type CompactGymTrend,
+} from "../lib/trend-props";
 import { favorites } from "./favorites";
 import Day from "./Day";
 import DayPlaceholder from "./DayPlaceholder";
@@ -17,7 +21,7 @@ type Props = {
   now: number;
   rows: ChartReading[];
   rowsHash?: string;
-  trends: GymTrend[];
+  trends: CompactGymTrend[];
   trendsHash?: string;
   freshness: DataFreshness;
   floorPlan?: string;
@@ -25,7 +29,10 @@ type Props = {
 import { refreshLive } from "./live";
 import { createStore } from "solid-js/store";
 export default function Detail(initial: Props) {
-  const [p, update] = createStore({ ...initial });
+  const [p, update] = createStore({
+    ...initial,
+    trends: expandGymTrends(initial.trends),
+  });
   const { has, toggle } = favorites();
   const [date, setDate] = createSignal(p.today);
   const [view, setView] = createSignal<
