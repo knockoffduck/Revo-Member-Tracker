@@ -23,10 +23,7 @@ export default function RefreshButton(props: {
       return;
     }
     setText("Refreshing");
-    const [ok] = await Promise.all([
-      requestRefresh(),
-      new Promise((r) => setTimeout(r, 550)),
-    ]);
+    const ok = await requestRefresh();
     if (!active) return;
     setText(ok ? "Updated" : "Retry");
     timer = setTimeout(() => setText("Refresh"), 1600);
