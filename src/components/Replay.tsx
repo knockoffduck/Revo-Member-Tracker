@@ -22,12 +22,13 @@ import {
   lazy,
   on,
   onMount,
+  Suspense,
 } from "solid-js";
 import NationalMap from "./NationalMap";
-import StateOverview from "./StateOverview";
 import { mainCluster, type ReplayPin } from "../lib/replay-map";
 import { getCrowdLevelMeta } from "./crowd-level";
 import { favorites } from "./favorites";
+const StateOverview = lazy(() => import("./StateOverview"));
 const AustraliaMap = lazy(() => import("./AustraliaMap"));
 const pct = (p?: number | null) => (p == null ? "—" : Math.round(p) + "%");
 const level = (p?: number | null) =>
@@ -197,6 +198,9 @@ export default function Replay(initial: {
             {regions().map((r) => (
               <button
                 aria-pressed={r.state === region()?.state}
+                onPointerEnter={() => void import("./StateOverview")}
+                onFocus={() => void import("./StateOverview")}
+                onPointerDown={() => void import("./StateOverview")}
                 onClick={() => chooseState(r.state)}
               >
                 {r.state} {r.city && <span>{r.city}</span>}{" "}
@@ -217,14 +221,22 @@ export default function Replay(initial: {
                     autoStreets
                   />
                 ) : (
-                  <StateOverview
-                    gyms={gyms()}
-                    picked={picked()}
-                    target={target()}
-                    pick={select}
-                    hour={hour() === now() ? null : hour()}
-                    onShowStreets={() => setStreetState(region()?.state ?? null)}
-                  />
+                  <Suspense
+                    fallback={
+                      <div class="state-overview" aria-hidden="true" />
+                    }
+                  >
+                    <StateOverview
+                      gyms={gyms()}
+                      picked={picked()}
+                      target={target()}
+                      pick={select}
+                      hour={hour() === now() ? null : hour()}
+                      onShowStreets={() =>
+                        setStreetState(region()?.state ?? null)
+                      }
+                    />
+                  </Suspense>
                 )
               ) : (
                 <NationalMap
