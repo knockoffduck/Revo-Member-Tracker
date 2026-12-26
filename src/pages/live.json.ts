@@ -15,10 +15,20 @@ export const GET: APIRoute = async ({ url }) => {
     }).format(now);
     const { rows, trends } = await detail(id, today);
     const trendsHash = jsonHash(trends);
+    const rowsHash = jsonHash(rows);
+    const rowsUnchanged = url.searchParams.get("rowsHash") === rowsHash;
+    const trendsUnchanged = url.searchParams.get("trendsHash") === trendsHash;
     return Response.json(
-      url.searchParams.get("trendsHash") === trendsHash
-        ? { gym, now, today, rows, freshness, trendsHash }
-        : { gym, now, today, rows, trends, freshness, trendsHash },
+      {
+        gym,
+        now,
+        today,
+        ...(rowsUnchanged ? {} : { rows }),
+        ...(trendsUnchanged ? {} : { trends }),
+        freshness,
+        rowsHash,
+        trendsHash,
+      },
       { headers: { "Cache-Control": "public,max-age=10" } },
     );
   }
