@@ -36,6 +36,7 @@ export default function TrackerNav({
       {items.map(({ href, name, Icon, active }) => (
         <a
           href={href}
+          data-astro-prefetch="hover"
           aria-current={active ? "page" : undefined}
           class="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-muted-foreground hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground max-sm:px-2 max-sm:text-xs"
         >

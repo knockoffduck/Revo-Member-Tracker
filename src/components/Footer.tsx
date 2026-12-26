@@ -10,7 +10,11 @@ export default function Footer() {
       <div class="container mx-auto flex flex-col items-center gap-6">
         <DevNote />
         <div class="flex items-center gap-4 text-sm text-muted-foreground">
-          <a href="/support" class="transition-colors hover:text-foreground">
+          <a
+            href="/support"
+            data-astro-prefetch="hover"
+            class="transition-colors hover:text-foreground"
+          >
             Support
           </a>
           <a

@@ -286,6 +286,7 @@ export default function Replay(initial: {
               <a
                 class="primary"
                 href={"/gyms/" + encodeURIComponent(picked().name)}
+                data-astro-prefetch="hover"
               >
                 Gym details <ArrowUpRight size={17} />
               </a>
