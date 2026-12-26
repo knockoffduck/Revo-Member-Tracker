@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
+import { gunzipSync, brotliDecompressSync } from "node:zlib";
 import {
   createPageCache,
+  isCacheableDataPath,
+  isCacheableDataRequest,
   isCacheablePagePath,
   isCacheablePageRequest,
   resolvePageCacheTtl,
@@ -451,4 +454,88 @@ test("default bounds cap entries at 64 and bodies at 384 KiB", async () => {
   await overCache.get("/big", overLoad);
   expect(overCalls).toBe(2);
   expect(overCache.size).toBe(0);
+});
+
+
+test("data response cache stores JSON/XML with compressed variants", async () => {
+  const clock = fakeClock();
+  const cache = createPageCache({
+    ttlMs: 60_000,
+    now: clock.now,
+    cacheableTypes: ["application/json", "application/xml"],
+  });
+  let calls = 0;
+  const load = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ ok: true, n: calls, pad: "x".repeat(2048) }), {
+      status: 200,
+      headers: {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=60",
+      },
+    });
+  };
+  const gzipRes = await cache.get("/live.json", load, "gzip");
+  expect(gzipRes.headers.get("content-encoding")).toBe("gzip");
+  const text = gunzipSync(Buffer.from(await gzipRes.arrayBuffer())).toString();
+  expect(JSON.parse(text).n).toBe(1);
+  const cached = await cache.get("/live.json", load, "br");
+  expect(cached.headers.get("content-encoding")).toBe("br");
+  const brText = brotliDecompressSync(
+    Buffer.from(await cached.arrayBuffer()),
+  ).toString();
+  expect(JSON.parse(brText).n).toBe(1);
+  expect(calls).toBe(1);
+  expect(cache.size).toBe(1);
+
+  const xml = await cache.get(
+    "/sitemap.xml",
+    async () =>
+      new Response("<urlset></urlset>", {
+        status: 200,
+        headers: { "content-type": "application/xml; charset=utf-8" },
+      }),
+  );
+  expect(await xml.text()).toBe("<urlset></urlset>");
+});
+
+test("public data cache policy covers only public read endpoints", () => {
+  for (const pathname of [
+    "/live.json",
+    "/history/abc/2026-01-01",
+    "/api/db/gyminfo",
+    "/api/db/gym-history",
+    "/sitemap.xml",
+  ]) {
+    expect(isCacheableDataPath(pathname)).toBe(true);
+  }
+  for (const pathname of [
+    "/",
+    "/gyms",
+    "/api/refresh",
+    "/api/account/gym-preferences",
+    "/api/auth/session",
+    "/api/admin/proxy",
+    "/history/abc/not-a-date",
+    "/history/abc/2026-01-01/extra",
+    "/map/1/2/3.pbf",
+    "/plans/Belmont",
+    "/live.json/extra",
+  ]) {
+    expect(isCacheableDataPath(pathname)).toBe(false);
+  }
+  const get = (path, init) =>
+    new Request("http://127.0.0.1" + path, { method: "GET", ...init });
+  expect(isCacheableDataRequest(get("/live.json"))).toBe(true);
+  expect(isCacheableDataRequest(get("/live.json", { method: "POST" }))).toBe(false);
+  expect(
+    isCacheableDataRequest(
+      get("/live.json", { headers: { cookie: "better-auth.session_token=fake" } }),
+    ),
+  ).toBe(false);
+  expect(
+    isCacheableDataRequest(
+      get("/live.json", { headers: { cookie: "theme=dark" } }),
+    ),
+  ).toBe(true);
 });
