@@ -51,7 +51,7 @@ export function compressBody(
   const result =
     encoding === "br"
       ? brotliCompressSync(body, {
-          params: { [constants.BROTLI_PARAM_QUALITY]: 4 },
+          params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
         })
       : gzipSync(body, { level: 6 });
   return new Uint8Array(result);
