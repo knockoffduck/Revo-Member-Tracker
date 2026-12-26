@@ -11,9 +11,39 @@ export const OVERVIEW_MAX_ZOOM = 18;
 export const OVERVIEW_FIT_MAX_ZOOM = 12;
 export const OVERVIEW_FOCUS_ZOOM = 13;
 
+export type OverviewView = { cx: number; cy: number; scale: number };
+
 // Same projection as the bundled Natural Earth outlines and local overview.
 export function projectOverview(lat: number, lng: number) {
   return { x: (lng - 107) * 14, y: (-lat - 8) * 16 };
+}
+
+/** Pan by a screen-pixel delta, keeping the same zoom. */
+export function panOverview(view: OverviewView, dx: number, dy: number): OverviewView {
+  return {
+    cx: view.cx - dx / view.scale,
+    cy: view.cy - dy / view.scale,
+    scale: view.scale,
+  };
+}
+
+/** Zoom around a container point so the location under the pointer stays put. */
+export function zoomOverviewAt(
+  view: OverviewView,
+  scale: number,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): OverviewView {
+  const nextScale = Math.max(leafletScale(OVERVIEW_MIN_ZOOM), Math.min(leafletScale(OVERVIEW_MAX_ZOOM), scale));
+  const worldX = view.cx + (x - width / 2) / view.scale;
+  const worldY = view.cy + (y - height / 2) / view.scale;
+  return {
+    cx: worldX - (x - width / 2) / nextScale,
+    cy: worldY - (y - height / 2) / nextScale,
+    scale: nextScale,
+  };
 }
 
 // Screen pixels per projected unit at a given Leaflet zoom, so the overview

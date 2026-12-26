@@ -248,8 +248,15 @@
 /* Lightweight state overview: bundled land outline and parked pins while the
    Leaflet street map is not loaded. */
 .replay .state-overview {
-  cursor: default;
-  touch-action: pan-y;
+  cursor: grab;
+  touch-action: none;
+}
+.state-overview.dragging,
+.state-overview.dragging .aus-map {
+  cursor: grabbing;
+}
+.state-overview.dragging .overview-map button {
+  pointer-events: none;
 }
 .state-overview .overview-svg {
   position: absolute;

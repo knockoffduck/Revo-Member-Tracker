@@ -19,11 +19,14 @@ import {
   focusOverview,
   leafletScale,
   overviewPinPosition,
+  panOverview,
   projectOverview,
+  zoomOverviewAt,
   OVERVIEW_MAX_ZOOM,
   OVERVIEW_MIN_ZOOM,
   type OverviewCluster,
   type OverviewPin,
+  type OverviewView,
 } from "../lib/overview-map";
 import { getCrowdLevelMeta } from "./CrowdLevelBadge";
 
@@ -41,12 +44,21 @@ export default function StateOverview(props: {
 }) {
   let node!: HTMLDivElement;
   const [size, setSize] = createSignal({ width: 760, height: 606 });
-  const [view, setView] = createSignal<{
-    cx: number;
-    cy: number;
-    scale: number;
-  } | null>(null);
+  const [view, setView] = createSignal<OverviewView | null>(null);
   const [hasStreets, setHasStreets] = createSignal(false);
+  const [dragging, setDragging] = createSignal(false);
+  const pointers = new Map<number, { x: number; y: number }>();
+  const captured = new Set<number>();
+  let pan: { x: number; y: number; view: OverviewView } | null = null;
+  let pinch: {
+    distance: number;
+    x: number;
+    y: number;
+    view: OverviewView;
+  } | null = null;
+  let moved = false;
+  let blockClick = false;
+  let clickTimer: ReturnType<typeof setTimeout> | undefined;
 
   onMount(() => {
     setHasStreets(document.body.hasAttribute("data-streets"));
@@ -61,7 +73,37 @@ export default function StateOverview(props: {
       measure(width, height);
     });
     observer.observe(node);
-    onCleanup(() => observer.disconnect());
+    const suppressClick = (event: MouseEvent) => {
+      if (!blockClick) return;
+      blockClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const bounds = node.getBoundingClientRect();
+      const x = event.clientX - bounds.left;
+      const y = event.clientY - bounds.top;
+      const base = current();
+      const factor = Math.exp(-event.deltaY * 0.0015);
+      const next = zoomOverviewAt(
+        base,
+        base.scale * factor,
+        x,
+        y,
+        size().width,
+        size().height,
+      );
+      if (next.scale !== current().scale) setView(next);
+    };
+    document.addEventListener("click", suppressClick, true);
+    node.addEventListener("wheel", onWheel, { passive: false });
+    onCleanup(() => {
+      observer.disconnect();
+      document.removeEventListener("click", suppressClick, true);
+      node.removeEventListener("wheel", onWheel);
+      clearTimeout(clickTimer);
+    });
   });
 
   const fit = createMemo(() => {
@@ -163,13 +205,118 @@ export default function StateOverview(props: {
     });
   }
 
+  function capture(pointerId: number) {
+    if (captured.has(pointerId)) return;
+    captured.add(pointerId);
+    try {
+      node.setPointerCapture(pointerId);
+    } catch {
+      // Pointer already released or capture is unsupported.
+    }
+  }
+
+  function pointerDown(event: PointerEvent) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    moved = false;
+    blockClick = false;
+    clearTimeout(clickTimer);
+    if (!(event.target as Element | null)?.closest("button")) {
+      capture(event.pointerId);
+    }
+    if (pointers.size === 1) {
+      pan = { x: event.clientX, y: event.clientY, view: current() };
+      pinch = null;
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const bounds = node.getBoundingClientRect();
+      pinch = {
+        distance: Math.hypot(a.x - b.x, a.y - b.y),
+        x: (a.x + b.x) / 2 - bounds.left,
+        y: (a.y + b.y) / 2 - bounds.top,
+        view: current(),
+      };
+      pan = null;
+      moved = true;
+      blockClick = true;
+      setDragging(true);
+    }
+  }
+
+  function pointerMove(event: PointerEvent) {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size >= 2 && pinch) {
+      const [a, b] = [...pointers.values()];
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      if (distance < 1) return;
+      capture(event.pointerId);
+      const bounds = node.getBoundingClientRect();
+      const x = (a.x + b.x) / 2 - bounds.left;
+      const y = (a.y + b.y) / 2 - bounds.top;
+      const { width, height } = size();
+      const nextScale = Math.max(
+        MIN_SCALE,
+        Math.min(MAX_SCALE, pinch.view.scale * (distance / pinch.distance)),
+      );
+      const worldX =
+        pinch.view.cx + (pinch.x - width / 2) / pinch.view.scale;
+      const worldY =
+        pinch.view.cy + (pinch.y - height / 2) / pinch.view.scale;
+      setView({
+        cx: worldX - (x - width / 2) / nextScale,
+        cy: worldY - (y - height / 2) / nextScale,
+        scale: nextScale,
+      });
+      return;
+    }
+    if (!pan) return;
+    const dx = event.clientX - pan.x;
+    const dy = event.clientY - pan.y;
+    if (!moved && Math.hypot(dx, dy) < 4) return;
+    if (!moved) {
+      moved = true;
+      blockClick = true;
+      capture(event.pointerId);
+      setDragging(true);
+    }
+    setView(panOverview(pan.view, dx, dy));
+  }
+
+  function pointerUp(event: PointerEvent) {
+    pointers.delete(event.pointerId);
+    captured.delete(event.pointerId);
+    if (pointers.size === 0) {
+      pan = null;
+      pinch = null;
+      setDragging(false);
+      if (blockClick) {
+        clickTimer = setTimeout(() => {
+          blockClick = false;
+        }, 0);
+      }
+    } else if (pointers.size === 1) {
+      const [position] = [...pointers.values()];
+      pan = { ...position, view: current() };
+      pinch = null;
+      setDragging(false);
+    }
+  }
+
   return (
     <div
-      class="night-map state-overview"
+      class={`night-map state-overview${dragging() ? " dragging" : ""}`}
       role="group"
       aria-label="Australian gym locations"
     >
-      <div ref={node} class="aus-map overview-map">
+      <div
+        ref={node}
+        class="aus-map overview-map"
+        onPointerDown={pointerDown}
+        onPointerMove={pointerMove}
+        onPointerUp={pointerUp}
+        onPointerCancel={pointerUp}
+      >
         <svg
           class="overview-svg"
           viewBox={box().viewBox}

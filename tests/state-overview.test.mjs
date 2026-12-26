@@ -6,7 +6,9 @@ import {
   focusOverview,
   leafletScale,
   overviewPinPosition,
+  panOverview,
   projectOverview,
+  zoomOverviewAt,
 } from "../src/lib/overview-map";
 
 const pin = (id, lat, lng) => ({
@@ -94,6 +96,22 @@ test("cluster expansion zooms at least one whole level and fits the group", () =
   expect(Math.abs(nextZoom - Math.round(nextZoom))).toBeLessThan(1e-9);
   expect(nextZoom).toBeLessThanOrEqual(18);
   expect(clusterZoomScale([], start, 390, 600)).toBeNull();
+});
+
+test("panning and anchored zoom preserve the world point under the pointer", () => {
+  const view = { cx: 100, cy: 200, scale: leafletScale(10) };
+  const panned = panOverview(view, 50, -25);
+  expect(panned.cx).toBeCloseTo(100 - 50 / view.scale, 9);
+  expect(panned.cy).toBeCloseTo(200 + 25 / view.scale, 9);
+  const wide = 800;
+  const tall = 600;
+  const x = 640;
+  const y = 120;
+  const next = zoomOverviewAt(view, view.scale * 2, x, y, wide, tall);
+  const worldX = view.cx + (x - wide / 2) / view.scale;
+  const worldY = view.cy + (y - tall / 2) / view.scale;
+  expect(next.cx + (x - wide / 2) / next.scale).toBeCloseTo(worldX, 9);
+  expect(next.cy + (y - tall / 2) / next.scale).toBeCloseTo(worldY, 9);
 });
 
 test("pin positions project into container pixels and skip offscreen gyms", () => {
