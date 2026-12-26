@@ -14,6 +14,7 @@ export type Gym = {
   squatRacks: number;
   postcode: number;
   address: string;
+  suburb: string;
 };
 
 export type SortKey =
