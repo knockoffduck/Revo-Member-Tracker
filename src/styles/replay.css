@@ -1,9 +1,3 @@
-@font-face {
-  font-family: DM;
-  src: url("../assets/dm-sans.woff2");
-  font-weight: 400 800;
-  font-display: fallback;
-}
 .tracker {
   --font: DM, sans-serif;
   --title: var(--font);
@@ -136,12 +130,6 @@
 .tracker .save[aria-pressed="true"],
 .tracker .save:hover {
   color: var(--accent);
-}
-@font-face {
-  font-family: Space;
-  src: url("../assets/space-grotesk.woff2");
-  font-weight: 300 700;
-  font-display: fallback;
 }
 .signal {
   --paper: hsl(215 21% 7%);
