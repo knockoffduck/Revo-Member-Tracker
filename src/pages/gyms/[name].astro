@@ -5,10 +5,8 @@ import { jsonHash } from "../../lib/server/hash";
 import { compactGymTrends } from "../../lib/trend-props";
 import { dateTimeFormat } from "../../lib/intl-cache";
 import type { Gym } from "../../app/gyms/_types";
-import {
-  calculateDistance,
-  getPostcodeCoordinates,
-} from "../../lib/postcodeData";
+import { calculateDistance } from "../../lib/geo";
+import { getPostcodeCoordinates } from "../../lib/postcodeData";
 import { revoSlug, movedTo } from "../../lib/revo-location";
 import floorPlans from "../../lib/floor-plans.json";
 import Detail from "../../components/Detail";

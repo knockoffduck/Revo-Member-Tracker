@@ -3,7 +3,8 @@ import type { ChartReading, GymTrend } from "./fetchData";
 import { movedTo } from "./revo-location";
 import { getPostcodeCoordinates } from "./postcodeData";
 import { gymAccess } from "./gym-hours";
-import { location, type ReplayPin } from "./replay-map";
+import { location } from "./replay-location";
+import type { ReplayPin } from "./replay-map";
 import { safeTimeZone } from "./timezone";
 import { dateTimeFormat } from "./intl-cache";
 type Club = {
