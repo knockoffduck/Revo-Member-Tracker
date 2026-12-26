@@ -49,9 +49,9 @@ export async function getGymPreferencesForUser(userId: string) {
   return normalizePreferences(rows[0]?.gymPreferences);
 }
 
-export async function getCurrentUser(
-  headers: Headers,
-): Promise<SessionUser | null> {
+const currentUserRequests = new WeakMap<Headers, Promise<SessionUser | null>>();
+
+async function loadCurrentUser(headers: Headers): Promise<SessionUser | null> {
   const session = await getSession(headers).catch(() => null);
   const sessionUser = session?.user;
   if (!sessionUser) return null;
@@ -65,6 +65,18 @@ export async function getCurrentUser(
     isAdmin: Boolean("isAdmin" in sessionUser && sessionUser.isAdmin),
     gymPreferences,
   };
+}
+
+export function getCurrentUser(headers: Headers): Promise<SessionUser | null> {
+  const cached = currentUserRequests.get(headers);
+  if (cached) return cached;
+  const pending = loadCurrentUser(headers);
+  currentUserRequests.set(headers, pending);
+  void pending.catch(() => {
+    if (currentUserRequests.get(headers) === pending)
+      currentUserRequests.delete(headers);
+  });
+  return pending;
 }
 
 export async function requireAdmin(headers: Headers) {
