@@ -11,7 +11,7 @@ import {
 const DEFAULT_TTL_MS = 5_000;
 const MIN_TTL_MS = 1_000;
 const MAX_TTL_MS = 60_000;
-const DEFAULT_MAX_ENTRIES = 64;
+const DEFAULT_MAX_ENTRIES = 96;
 const DEFAULT_MAX_BODY_BYTES = 384 * 1024;
 
 // Headers that describe the wire encoding of the original body. The cached body
@@ -319,6 +319,7 @@ function getDefaultCache() {
 function getDataCache() {
   if (!dataCache)
     dataCache = createPageCache({
+      maxEntries: 256,
       cacheableTypes: ["application/json", "application/xml", "text/xml"],
     });
   return dataCache;
