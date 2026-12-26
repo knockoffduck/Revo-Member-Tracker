@@ -5,7 +5,6 @@ import {
   CardHeader,
   CardTitle,
 } from "./Card";
-import { cn } from "@/lib/utils";
 import { getCrowdLevelMeta } from "./crowd-level";
 import {
   dayBlocks,
@@ -78,7 +77,7 @@ export default function WeekPlanner(props: {
   return (
     <Card class="w-full">
       <WeekPlannerHeader />
-      <CardContent class="pt-0">
+      <CardContent class="px-6 pb-6 pt-0">
         {!hasAnyHistory() ? (
           <p class="text-sm text-muted-foreground">
             Not enough history yet to map a typical week for this gym.
@@ -100,12 +99,12 @@ export default function WeekPlanner(props: {
                     aria-current={
                       day.date === props.selectedDate ? "date" : undefined
                     }
-                    class={cn(
-                      "grid w-full text-left grid-cols-1 gap-1.5 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[3.25rem_repeat(6,1fr)_10rem] sm:items-center",
-                      day.date === props.selectedDate
+                    class={
+                      "grid w-full text-left grid-cols-1 gap-1.5 rounded-lg border px-3 py-2.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[3.25rem_repeat(6,1fr)_10rem] sm:items-center " +
+                      (day.date === props.selectedDate
                         ? "border-primary/40 bg-primary/5"
-                        : "border-transparent",
-                    )}
+                        : "border-transparent")
+                    }
                   >
                     <span class="text-sm font-medium">
                       {day.isToday ? "Today" : day.dayLabel}
@@ -120,10 +119,9 @@ export default function WeekPlanner(props: {
                       {day.blocks.map((block) => (
                         <span
                           title={`${block.label}: ${block.pct == null ? "no history" : `typically ${block.pct}% full`}`}
-                          class={cn(
-                            "h-6 rounded sm:h-7",
-                            blockShade(block.pct),
-                          )}
+                          class={
+                            "h-6 rounded sm:h-7 " + blockShade(block.pct)
+                          }
                         />
                       ))}
                     </span>
@@ -164,7 +162,7 @@ export default function WeekPlanner(props: {
 
 export function WeekPlannerHeader() {
   return (
-    <CardHeader class="pb-3">
+    <CardHeader class="px-6 pt-6 pb-3">
       <CardTitle class="text-lg">This week, hour by hour</CardTitle>
       <CardDescription>
         Typical pattern by weekday. Darker red means usually busier. Tap a day

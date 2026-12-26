@@ -1,8 +1,26 @@
+import { createMemo } from "solid-js";
 import { TrendingDown, TrendingUp } from "lucide-solid";
-import { cn } from "@/lib/utils";
 import { getCrowdLevelMeta } from "./crowd-level";
 import type { BestTimeVerdict as Verdict } from "./best-time";
 import { formatWindowRange } from "./best-time";
+
+function gaugeTicks(percentage: number) {
+  const cutoff = Math.max(0, Math.min(100, Math.round(percentage)));
+  const filled: string[] = [];
+  const rest: string[] = [];
+  for (let i = 0; i < 100; i++) {
+    const angle = ((-125 + (250 * i) / 99) * Math.PI) / 180;
+    const outer = i % 5 ? 34 : 41;
+    const startX = 150 - (14 - 150) * Math.sin(angle);
+    const startY = 150 + (14 - 150) * Math.cos(angle);
+    const endX = 150 - (outer - 150) * Math.sin(angle);
+    const endY = 150 + (outer - 150) * Math.cos(angle);
+    (i < cutoff ? filled : rest).push(
+      `M${startX.toFixed(2)} ${startY.toFixed(2)}L${endX.toFixed(2)} ${endY.toFixed(2)}`,
+    );
+  }
+  return { filled: filled.join(""), rest: rest.join("") };
+}
 
 /**
  * The answer-first block at the top of a gym page: verdict, then the
@@ -25,6 +43,9 @@ export default function BestTimeVerdict({
   children?: import("solid-js").JSX.Element;
 }) {
   const crowd = percentage != null ? getCrowdLevelMeta(percentage) : null;
+  const ticks = createMemo(() =>
+    percentage == null ? null : gaugeTicks(percentage),
+  );
 
   const windows = [
     {
@@ -44,21 +65,21 @@ export default function BestTimeVerdict({
       <div class="grid gap-4">
         {crowd && (
           <div
-            class={cn("relative mx-auto w-full max-w-56", crowd.textClasses)}
+            class={`relative mx-auto w-full max-w-56 ${crowd.textClasses}`}
           >
             <svg viewBox="0 0 300 245" aria-hidden="true">
-              {Array.from({ length: 100 }, (_, i) => (
-                <path
-                  transform={`rotate(${-125 + (250 * i) / 99} 150 150)`}
-                  d={`M150 14v${i % 5 ? 20 : 27}`}
-                  stroke={
-                    i < Math.round(percentage!)
-                      ? "currentColor"
-                      : "hsl(var(--secondary))"
-                  }
-                  stroke-width="3.5"
-                />
-              ))}
+              <path
+                d={ticks()?.filled ?? ""}
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3.5"
+              />
+              <path
+                d={ticks()?.rest ?? ""}
+                fill="none"
+                stroke="hsl(var(--secondary))"
+                stroke-width="3.5"
+              />
               <path
                 d="M67 208 A101 101 0 1 1 233 208"
                 fill="none"

@@ -1,6 +1,5 @@
 import OfficialGymLink from "./OfficialGymLink";
-import { Card, CardContent } from "./Card";
-
+import { CardContent } from "./Card";
 import { MapPin, Ruler, ExternalLink } from "lucide-solid";
 type GymDetails = { address: string; areaSize: number };
 
@@ -13,7 +12,7 @@ export default function GymInfoCard({ gymName, details }: GymInfoCardProps) {
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(details.address)}`;
 
   return (
-    <Card class="border-border/60 bg-card/60 shadow-none">
+    <div class="rounded-xl border border-border/60 bg-card/60 text-card-foreground shadow-none">
       <CardContent class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-col gap-3">
           <div class="flex items-start gap-2 text-muted-foreground">
@@ -41,6 +40,6 @@ export default function GymInfoCard({ gymName, details }: GymInfoCardProps) {
           </a>
         </div>
       </CardContent>
-    </Card>
+    </div>
   );
 }
