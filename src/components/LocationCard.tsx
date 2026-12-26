@@ -2,7 +2,7 @@ import OfficialGymLink from "./OfficialGymLink";
 import type { Gym } from "../app/gyms/_types";
 import { Heart, Clock, Maximize2, Dumbbell } from "lucide-solid";
 
-import { getCrowdLevelMeta } from "./CrowdLevelBadge";
+import { getCrowdLevelMeta } from "./crowd-level";
 import { estimatedCapacity } from "./best-time";
 
 interface LocationCardProps {

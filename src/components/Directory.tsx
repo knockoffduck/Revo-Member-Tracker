@@ -8,7 +8,7 @@ import {
   type SortKey,
 } from "../app/gyms/_types";
 import { gymAccess } from "../lib/gym-hours";
-import { getCrowdLevelMeta } from "./CrowdLevelBadge";
+import { getCrowdLevelMeta } from "./crowd-level";
 import { sortGyms } from "../lib/sortGyms";
 import { getPostcodeCoordinates } from "../lib/postcodeData";
 import type { DataFreshness } from "../lib/fetchData";

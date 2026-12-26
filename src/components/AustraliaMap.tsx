@@ -4,7 +4,7 @@ import L from "leaflet";
 import { localMap } from "./local-map";
 import Supercluster from "supercluster";
 import { mainCluster, type ReplayPin } from "../lib/replay-map";
-import { getCrowdLevelMeta } from "./CrowdLevelBadge";
+import { getCrowdLevelMeta } from "./crowd-level";
 import "leaflet/dist/leaflet.css";
 export default function AustraliaMap(props: {
   gyms: ReplayPin[];

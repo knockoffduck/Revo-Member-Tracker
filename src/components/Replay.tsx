@@ -26,7 +26,7 @@ import {
 import NationalMap from "./NationalMap";
 import StateOverview from "./StateOverview";
 import { mainCluster, type ReplayPin } from "../lib/replay-map";
-import { getCrowdLevelMeta } from "./CrowdLevelBadge";
+import { getCrowdLevelMeta } from "./crowd-level";
 import { favorites } from "./favorites";
 const AustraliaMap = lazy(() => import("./AustraliaMap"));
 const pct = (p?: number | null) => (p == null ? "—" : Math.round(p) + "%");
