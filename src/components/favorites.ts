@@ -18,16 +18,21 @@ export function favorites() {
   const has = (name: string) => names().includes(name);
   async function toggle(name: string) {
     if (busy) return;
+    const previous = names();
+    const account = document.body.dataset.account;
     const next = has(name)
-      ? names().filter((n) => n !== name)
-      : [...names(), name];
+      ? previous.filter((n) => n !== name)
+      : [...previous, name];
     busy = true;
+    let optimistic = false;
     try {
-      const account = document.body.dataset.account;
-      if (account === undefined)
+      if (account === undefined) {
         localStorage.setItem("gymFavorites", JSON.stringify(next));
-      else {
+        set(next);
+      } else {
         if (next.length > 20) throw Error();
+        set(next);
+        optimistic = true;
         const response = await fetch("/api/account/gym-preferences", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -36,8 +41,8 @@ export function favorites() {
         });
         if (!response.ok) throw Error();
       }
-      set(next);
     } catch {
+      if (optimistic) set(previous);
       alert(
         next.length > 20
           ? "You can save up to 20 gyms."
