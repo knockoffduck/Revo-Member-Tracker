@@ -5,6 +5,9 @@
   "packageManager": "bun@1.4.4",
   "scripts": {
     "dev": "astro dev",
+    "dev:bg": "node scripts/dev-bg.mjs start",
+    "dev:stop": "node scripts/dev-bg.mjs stop",
+    "dev:status": "node scripts/dev-bg.mjs status",
     "build": "astro build",
     "start": "node dist/server/entry.mjs",
     "check": "astro check",
