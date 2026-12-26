@@ -6,5 +6,7 @@ export const GET: APIRoute = async () => {
   if (data.length === 0) {
     return Response.json({ success: false, message: "No gym data found." }, { status: 404 });
   }
-  return Response.json(data);
+  return Response.json(data, {
+    headers: { "Cache-Control": "public, max-age=10" },
+  });
 };
