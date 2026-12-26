@@ -1,6 +1,8 @@
 ---
 import "../style.css";
 import "../styles/replay.css";
+import dmSansUrl from "../assets/dm-sans.woff2?url";
+import spaceGroteskUrl from "../assets/space-grotesk.woff2?url";
 import TrackerNav from "../components/TrackerNav";
 import Footer from "../components/Footer";
 import HeaderMenu from "../components/HeaderMenu.astro";
@@ -60,8 +62,8 @@ const clock = dateTimeFormat("en-AU", {
 <!doctype html>
 <html lang="en">
   <head>
-    <link rel="preload" href="/replay/dm-sans.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
-    <link rel="preload" href="/replay/space-grotesk.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href={dmSansUrl} as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href={spaceGroteskUrl} as="font" type="font/woff2" crossorigin="anonymous" />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="description" content={description} />

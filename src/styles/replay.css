@@ -1,6 +1,6 @@
 @font-face {
   font-family: DM;
-  src: url(/replay/dm-sans.woff2);
+  src: url("../assets/dm-sans.woff2");
   font-weight: 100 1000;
   font-display: fallback;
 }
@@ -139,7 +139,7 @@
 }
 @font-face {
   font-family: Space;
-  src: url(/replay/space-grotesk.woff2);
+  src: url("../assets/space-grotesk.woff2");
   font-weight: 300 700;
   font-display: fallback;
 }
