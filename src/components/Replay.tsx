@@ -20,9 +20,11 @@ import {
   createSignal,
   createEffect,
   lazy,
+  on,
   onMount,
 } from "solid-js";
 import NationalMap from "./NationalMap";
+import StateOverview from "./StateOverview";
 import { mainCluster, type ReplayPin } from "../lib/replay-map";
 import { getCrowdLevelMeta } from "./CrowdLevelBadge";
 import { favorites } from "./favorites";
@@ -76,6 +78,7 @@ export default function Replay(initial: {
   const [target, jump] = createSignal<{ state: string; gym?: string }>({
     state: "",
   });
+  const [streetState, setStreetState] = createSignal<string | null>(null);
   const [id, setId] = createSignal(home.id);
   const [slot, setSlot] = createSignal<number | null>(null);
   onMount(() => {
@@ -84,6 +87,12 @@ export default function Replay(initial: {
   });
   const region = createMemo(() =>
     regions().find((r) => r.state === target().state),
+  );
+  createEffect(
+    on(
+      () => region()?.state ?? "",
+      () => setStreetState(null),
+    ),
   );
   const gyms = createMemo(() => region()?.members ?? all());
   const picked = createMemo(
@@ -198,13 +207,25 @@ export default function Replay(initial: {
           <div class="replay-body">
             <section class="replay-map">
               {region() ? (
-                <AustraliaMap
-                  gyms={gyms()}
-                  picked={picked()}
-                  target={target()}
-                  pick={select}
-                  hour={hour() === now() ? null : hour()}
-                />
+                streetState() === region()?.state ? (
+                  <AustraliaMap
+                    gyms={gyms()}
+                    picked={picked()}
+                    target={target()}
+                    pick={select}
+                    hour={hour() === now() ? null : hour()}
+                    autoStreets
+                  />
+                ) : (
+                  <StateOverview
+                    gyms={gyms()}
+                    picked={picked()}
+                    target={target()}
+                    pick={select}
+                    hour={hour() === now() ? null : hour()}
+                    onShowStreets={() => setStreetState(region()?.state ?? null)}
+                  />
+                )
               ) : (
                 <NationalMap
                   regions={regions()}

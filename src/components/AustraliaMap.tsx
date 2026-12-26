@@ -12,6 +12,7 @@ export default function AustraliaMap(props: {
   target: { state: string; gym?: string };
   pick: (id: string) => void;
   hour: number | null;
+  autoStreets?: boolean;
 }) {
   let node!: HTMLDivElement, map!: L.Map;
   const [zoom, setZoom] = createSignal(4);
@@ -207,6 +208,7 @@ export default function AustraliaMap(props: {
         }
       });
     });
+    if (props.autoStreets && streetTiles) showStreets();
     onCleanup(() => {
       active = false;
       overview?.();
