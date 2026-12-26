@@ -7,24 +7,25 @@ export default function TrackerNav({
   path: string;
   saved: boolean;
 }) {
+  const normalizedPath = path.length > 1 ? path.replace(/\/+$/, "") : path;
   const items = [
     {
       href: "/",
       name: "Overview",
       Icon: LayoutDashboard,
-      active: path === "/",
+      active: normalizedPath === "/",
     },
     {
       href: "/gyms?view=all",
       name: "Gyms",
       Icon: MapPin,
-      active: path.startsWith("/gyms") && !saved,
+      active: normalizedPath.startsWith("/gyms") && !saved,
     },
     {
       href: "/gyms?view=saved",
       name: "Favourites",
       Icon: Heart,
-      active: path === "/gyms" && saved,
+      active: normalizedPath === "/gyms" && saved,
     },
   ];
   return (

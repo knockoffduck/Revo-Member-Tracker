@@ -15,28 +15,20 @@ import { baseUrl, buildProxyUrl, initBaseUrl } from "./base";
 
 type ReportSummary = {
   gymsScanned: number;
-  daysScanned: number;
-  rowsInspected: number;
   suspiciousZerosFound: number;
   fixesProposed: number;
   fixesApplied: number;
-  rowsSkipped: number;
 };
 type RepairProposal = {
-  rowId: string;
-  gymId: string;
   gymName: string;
   localTimestamp: string;
   originalCount: number;
   repairedCount: number;
-  originalRatio: number;
-  repairedRatio: number;
   originalPercentage: number;
   repairedPercentage: number;
   anomalyScore: number;
   confidence: "high" | "medium" | "low";
   repairMethod: string;
-  reason?: string;
 };
 type ReportFile = {
   filename: string;
@@ -57,6 +49,7 @@ export default function AdminReports() {
   const [error, setError] = createSignal<string | null>(null);
   const [confidenceFilter, setConfidenceFilter] = createSignal<"all" | "high" | "medium" | "low">("all");
   const [search, setSearch] = createSignal("");
+  let detailRequest = 0;
 
   async function fetchList() {
     setLoadingList(true);
@@ -67,7 +60,12 @@ export default function AdminReports() {
       const json = await res.json();
       const data = (json?.data ?? json) as ReportFile[];
       setReports(data);
-      if (data.length > 0 && !selected()) setSelected(data[0].filename);
+      if (data.length === 0) {
+        setSelected(null);
+        setFull(null);
+      } else if (!selected() || !data.some((r) => r.filename === selected())) {
+        setSelected(data[0].filename);
+      }
     } catch (e) {
       setError(`${(e as Error).message}\nURL: ${buildProxyUrl(baseUrl(), "/admin/logs/reports")}`);
     } finally {
@@ -75,17 +73,22 @@ export default function AdminReports() {
     }
   }
   async function fetchOne(filename: string) {
+    const request = ++detailRequest;
     setLoadingFull(true);
     setError(null);
+    setFull(null);
     try {
-      const res = await fetch(buildProxyUrl(baseUrl(), `/admin/logs/reports/${encodeURIComponent(filename)}`));
+      const res = await fetch(
+        buildProxyUrl(baseUrl(), `/admin/logs/reports/${encodeURIComponent(filename)}`),
+        { signal: AbortSignal.timeout(15000) },
+      );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
-      setFull((json?.data ?? json) as FullReport);
+      if (request === detailRequest) setFull((json?.data ?? json) as FullReport);
     } catch (e) {
-      setError((e as Error).message);
+      if (request === detailRequest) setError((e as Error).message);
     } finally {
-      setLoadingFull(false);
+      if (request === detailRequest) setLoadingFull(false);
     }
   }
 
@@ -94,6 +97,7 @@ export default function AdminReports() {
   });
   createEffect(() => {
     const chosen = selected();
+    baseUrl();
     if (chosen) void fetchOne(chosen);
   });
 

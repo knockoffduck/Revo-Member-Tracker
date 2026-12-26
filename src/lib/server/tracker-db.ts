@@ -62,14 +62,6 @@ export async function findTrackerGymByName(name: string): Promise<TrackerGym | n
 	return result.rows[0] ? mapGym(result.rows[0]) : null;
 }
 
-export async function findTrackerGymById(id: string): Promise<TrackerGym | null> {
-	const result = await getPool().query(
-		"SELECT id,name,state,area_size,address,postcode,active,timezone,longitude,latitude,squat_racks,last_updated FROM tracker_gym WHERE id=$1",
-		[id],
-	);
-	return result.rows[0] ? mapGym(result.rows[0]) : null;
-}
-
 const ADMIN_GYM_SORT: Record<string, string> = {
 	name: "name",
 	state: "state",
@@ -152,71 +144,87 @@ export async function createTrackerGym(input: {
 	return id;
 }
 
+const GYM_UPDATE_COLUMNS: Record<string, string> = {
+	name: "name",
+	state: "state",
+	area_size: "area_size",
+	address: "address",
+	postcode: "postcode",
+	active: "active",
+	timezone: "timezone",
+	latitude: "latitude",
+	longitude: "longitude",
+	squat_racks: "squat_racks",
+};
+
 export async function updateTrackerGym(
 	id: string,
 	updates: Record<string, unknown>,
 ): Promise<boolean> {
+	const sets: string[] = [];
+	const params: unknown[] = [id];
+	for (const [key, value] of Object.entries(updates)) {
+		const column = GYM_UPDATE_COLUMNS[key];
+		if (!column) throw new Error(`Unknown gym field: ${key}`);
+		params.push(value);
+		sets.push(`${column} = $${params.length}`);
+	}
+	if (sets.length === 0) return false;
+	sets.push("last_updated = now()");
 	const result = await getPool().query(
-		`UPDATE tracker_gym SET
-			name = COALESCE($2, name),
-			state = COALESCE($3, state),
-			area_size = COALESCE($4, area_size),
-			address = COALESCE($5, address),
-			postcode = COALESCE($6, postcode),
-			active = COALESCE($7, active),
-			timezone = COALESCE($8, timezone),
-			latitude = COALESCE($9, latitude),
-			longitude = COALESCE($10, longitude),
-			squat_racks = COALESCE($11, squat_racks),
-			last_updated = now()
-		 WHERE id=$1`,
-		[
-			id,
-			updates.name ?? null,
-			updates.state ?? null,
-			updates.area_size ?? null,
-			updates.address ?? null,
-			updates.postcode ?? null,
-			updates.active ?? null,
-			updates.timezone ?? null,
-			updates.latitude ?? null,
-			updates.longitude ?? null,
-			updates.squat_racks ?? null,
-		],
+		`UPDATE tracker_gym SET ${sets.join(", ")} WHERE id=$1`,
+		params,
 	);
 	return (result.rowCount ?? 0) > 0;
 }
 
-export async function gymReadingCount(id: string): Promise<number> {
-	const result = await getPool().query(
-		"SELECT count(*)::int AS n FROM tracker_reading WHERE gym_id=$1",
-		[id],
-	);
-	return Number(result.rows[0]?.n ?? 0);
-}
+export type DeleteGymResult =
+	| { deleted: true }
+	| { deleted: false; reason: "not_found" }
+	| { deleted: false; reason: "has_readings"; count: number };
 
-export async function deleteTrackerGym(id: string): Promise<boolean> {
-	const result = await getPool().query(
-		"DELETE FROM tracker_gym WHERE id=$1",
-		[id],
-	);
-	return (result.rowCount ?? 0) > 0;
+export async function deleteTrackerGym(id: string): Promise<DeleteGymResult> {
+	const client = await getPool().connect();
+	try {
+		await client.query("BEGIN");
+		// Block concurrent ingestion while checking dependencies; without a
+		// foreign key on tracker_reading a plain count/delete can orphan rows.
+		await client.query("LOCK TABLE tracker_reading IN SHARE MODE");
+		const found = await client.query(
+			"SELECT id FROM tracker_gym WHERE id=$1 FOR UPDATE",
+			[id],
+		);
+		if (!found.rowCount) {
+			await client.query("ROLLBACK");
+			return { deleted: false, reason: "not_found" };
+		}
+		const readings = await client.query(
+			"SELECT count(*)::int AS n FROM tracker_reading WHERE gym_id=$1",
+			[id],
+		);
+		const count = Number(readings.rows[0]?.n ?? 0);
+		if (count > 0) {
+			await client.query("ROLLBACK");
+			return { deleted: false, reason: "has_readings", count };
+		}
+		await client.query("DELETE FROM tracker_gym WHERE id=$1", [id]);
+		await client.query("COMMIT");
+		return { deleted: true };
+	} catch (error) {
+		await client.query("ROLLBACK").catch(() => {});
+		throw error;
+	} finally {
+		client.release();
+	}
 }
 
 export type TrackerAnnouncement = {
 	id: string;
 	title: string;
-	slug: string;
 	content: string;
 	category: "feature" | "fix" | "update" | "event";
-	status: string;
 	published_at: string | null;
-	publishedAt: string | null;
-	summary: string;
 	created: string;
-	createdAt: string;
-	created_at: string;
-	updated_at: string;
 };
 
 function mapAnnouncement(row: Record<string, unknown>): TrackerAnnouncement {
@@ -227,23 +235,15 @@ function mapAnnouncement(row: Record<string, unknown>): TrackerAnnouncement {
 				? value.toISOString()
 				: String(value);
 	const created = stamp(row.created_at) ?? new Date().toISOString();
-	const publishedAt = stamp(row.published_at);
 	return {
 		id: String(row.id),
 		title: String(row.title ?? ""),
-		slug: String(row.slug ?? ""),
 		content: String(row.content ?? ""),
 		category: (["feature", "fix", "update", "event"].includes(String(row.category))
 			? String(row.category)
 			: "update") as TrackerAnnouncement["category"],
-		status: String(row.status ?? "draft"),
-		published_at: publishedAt,
-		publishedAt,
-		summary: String(row.summary ?? ""),
+		published_at: stamp(row.published_at),
 		created,
-		createdAt: created,
-		created_at: created,
-		updated_at: stamp(row.updated_at) ?? created,
 	};
 }
 
@@ -254,11 +254,12 @@ export async function getPublishedAnnouncements(): Promise<TrackerAnnouncement[]
 	return result.rows.map(mapAnnouncement);
 }
 
-export async function getAllAnnouncementsFromDb(): Promise<TrackerAnnouncement[]> {
+export async function announcementExists(title: string): Promise<boolean> {
 	const result = await getPool().query(
-		"SELECT * FROM tracker_announcement ORDER BY created_at DESC",
+		"SELECT 1 FROM tracker_announcement WHERE title=$1 LIMIT 1",
+		[title],
 	);
-	return result.rows.map(mapAnnouncement);
+	return Boolean(result.rowCount);
 }
 
 export async function createAnnouncementDb(data: {
@@ -289,34 +290,18 @@ export async function createAnnouncementDb(data: {
 	return id;
 }
 
-export async function getLatestSnapshotFromDb(): Promise<{
-	timestamp: string;
-	payload: {
-		timestamp: string;
-		gyms: Record<string, unknown>[];
-		records: Record<string, unknown>[];
-	};
-} | null> {
-	const result = await getPool().query(
-		"SELECT captured, payload FROM tracker_snapshot ORDER BY captured DESC LIMIT 1",
-	);
-	const row = result.rows[0];
-	if (!row) return null;
-	return { timestamp: String(row.captured), payload: row.payload };
-}
-
 export async function getTrackerDayRows(
 	gymId: string,
 	date: string,
 	timezone: string,
-	fields: string,
+	options: { percentage?: boolean; utc?: boolean } = {},
 ): Promise<Record<string, unknown>[]> {
-	const select =
-		fields === "created,count"
-			? `to_char(captured AT TIME ZONE $3,'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created, members AS count`
-			: `to_char(captured AT TIME ZONE $3,'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created, members AS count, percentage`;
+	const createdAt = options.utc
+		? `to_char(captured AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')`
+		: `to_char(captured AT TIME ZONE $3,'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+	const percentage = options.percentage === false ? "" : ", percentage";
 	const result = await getPool().query(
-		`SELECT ${select}
+		`SELECT ${createdAt} AS created, members AS count${percentage}
 		 FROM tracker_reading
 		 WHERE gym_id=$1 AND captured >= ($2::date::timestamp AT TIME ZONE $3)
 		 AND captured < (($2::date + 1)::timestamp AT TIME ZONE $3)
@@ -324,48 +309,4 @@ export async function getTrackerDayRows(
 		[gymId, date, timezone],
 	);
 	return result.rows;
-}
-
-export async function getTrackerReadingRowsForGyms(
-	ids: string[],
-	startIso: string,
-	endIso: string,
-): Promise<
-	Array<{
-		gym_id: string;
-		created: string;
-		count: number;
-		percentage: number | null;
-	}>
-> {
-	if (!ids.length) return [];
-	const result = await getPool().query(
-		`SELECT gym_id, to_char(captured AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created,
-			members AS count, percentage
-		 FROM tracker_reading
-		 WHERE gym_id = ANY($1::text[]) AND captured >= $2::timestamptz AND captured < $3::timestamptz
-		 ORDER BY captured`,
-		[ids, startIso, endIso],
-	);
-	return result.rows.map((row) => ({
-		gym_id: String(row.gym_id),
-		created: String(row.created),
-		count: Number(row.count),
-		percentage: row.percentage == null ? null : Number(row.percentage),
-	}));
-}
-
-export async function getAllTrackerTrends(): Promise<Record<string, unknown>> {
-	const result = await getPool().query("SELECT gym_id, payload FROM tracker_trends");
-	const out: Record<string, unknown> = {};
-	for (const row of result.rows) out[String(row.gym_id)] = row.payload;
-	return out;
-}
-
-export async function getTrackerTrendsForGym(gymId: string): Promise<unknown[]> {
-	const result = await getPool().query(
-		"SELECT payload FROM tracker_trends WHERE gym_id=$1",
-		[gymId],
-	);
-	return Array.isArray(result.rows[0]?.payload) ? result.rows[0].payload : [];
 }

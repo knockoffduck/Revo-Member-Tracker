@@ -1,6 +1,8 @@
 ---
 import Page from "../../layouts/Page.astro";
 import { snapshot, detail } from "../../lib/data";
+import { jsonHash } from "../../lib/server/hash";
+import { dateTimeFormat } from "../../lib/intl-cache";
 import type { Gym } from "../../app/gyms/_types";
 import {
   calculateDistance,
@@ -11,15 +13,17 @@ import floorPlans from "../../lib/floor-plans.json";
 import Detail from "../../components/Detail";
 import GymInfoCard from "../../components/GymInfoCard";
 import Nearby from "../../components/Nearby";
+import { safeTimeZone } from "../../lib/timezone";
 const moved = movedTo(Astro.params.name || "");
 if (moved) return Astro.redirect("/gyms/" + encodeURIComponent(moved), 301);
 const s = await snapshot();
 const gym = s.data.find((g) => g.gymName === Astro.params.name);
 if (!gym) return new Response("Gym not found", { status: 404 });
-const today = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: gym.timezone,
+const today = dateTimeFormat("sv-SE", {
+  timeZone: safeTimeZone(gym.timezone),
 }).format(s.fetchedAt);
 const { rows, trends } = await detail(gym.gymId, today);
+const trendsHash = jsonHash(trends);
 const plan = (floorPlans as Record<string, string>)[revoSlug(gym.gymName)];
 function nearbyPosition(g: Gym) {
   return g.latitude && g.longitude
@@ -64,6 +68,7 @@ const nearby = centre
       now={s.fetchedAt}
       rows={rows}
       trends={trends}
+      trendsHash={trendsHash}
       freshness={s.freshness}
       floorPlan={plan ? "/plans/" + revoSlug(gym.gymName) : undefined}
     />

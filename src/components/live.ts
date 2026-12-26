@@ -17,7 +17,7 @@ export function requestRefresh() {
 }
 
 export function refreshLive<T>(
-  path: string,
+  path: string | (() => string),
   update: (data: T) => void,
   manualLoad?: () => Promise<boolean> | undefined,
 ) {
@@ -26,10 +26,13 @@ export function refreshLive<T>(
     let pending: Promise<boolean> | undefined;
     async function load() {
       try {
-        const response = await fetch(path, {
-          cache: "no-store",
-          signal: AbortSignal.timeout(8000),
-        });
+        const response = await fetch(
+          typeof path === "function" ? path() : path,
+          {
+            cache: "no-store",
+            signal: AbortSignal.timeout(8000),
+          },
+        );
         if (!response.ok) return false;
         const data = await response.json();
         if (active) update(data);
@@ -43,13 +46,26 @@ export function refreshLive<T>(
       (pending ??= load().finally(() => {
         pending = undefined;
       }));
+    const navigation = performance.getEntriesByType("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    // A cached navigation (SW or HTTP cache) may carry older SSR props; refresh
+    // once hydrated so the visible numbers catch up without waiting 60 s.
+    if (navigation && navigation.transferSize === 0 && navigation.duration > 0)
+      void refresh();
     const tick = () => {
       if (!document.hidden) void refresh();
     };
-    const manual = (event: Event) =>
-      void (manualLoad?.() ?? refresh()).then(
-        (event as CustomEvent<(ok: boolean) => void>).detail,
+    const manual = (event: Event) => {
+      const livePromise = refresh();
+      const manualPromise = manualLoad?.();
+      void Promise.all([livePromise, manualPromise ?? Promise.resolve(true)]).then(
+        ([liveOk, manualOk]) =>
+          (event as CustomEvent<(ok: boolean) => void>).detail(
+            manualOk !== false && (manualPromise !== undefined || liveOk),
+          ),
       );
+    };
     const interval = setInterval(tick, 60000);
     document.addEventListener("visibilitychange", tick);
     document.addEventListener(manualEvent, manual);

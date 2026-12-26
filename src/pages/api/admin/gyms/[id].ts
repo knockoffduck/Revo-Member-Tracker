@@ -1,30 +1,48 @@
 import type { APIRoute } from "astro";
 import {
   deleteTrackerGym,
-  gymReadingCount,
   updateTrackerGym,
 } from "../../../../lib/server/tracker-db";
-import { gymSchema, type GymMutationResult } from "../../../../lib/server/gym-schema";
+import {
+  gymSchema,
+  gymUpdateSchema,
+  type GymMutationResult,
+} from "../../../../lib/server/gym-schema";
+import { isTrustedOrigin } from "../../../../lib/auth";
 import { requireAdmin } from "../../../../lib/session";
 
 async function assertAdmin(request: Request) {
   try {
     await requireAdmin(request.headers);
-    return true;
-  } catch {
-    return false;
+    return;
+  } catch (error) {
+    const status = (error as Error).message === "Forbidden" ? 403 : 401;
+    return Response.json(
+      { success: false, message: status === 403 ? "Forbidden" : "Unauthorized" },
+      { status },
+    );
+  }
+}
+
+function assertTrustedRequest(request: Request) {
+  if (!isTrustedOrigin(request.headers.get("origin"))) {
+    return Response.json({ success: false, message: "Invalid origin" }, { status: 403 });
+  }
+  if (!request.headers.get("content-type")?.includes("application/json")) {
+    return Response.json({ success: false, message: "Invalid content type" }, { status: 415 });
   }
 }
 
 export const PATCH: APIRoute = async ({ request, params }) => {
-  if (!(await assertAdmin(request))) {
-    return Response.json({ success: false, message: "Unauthorized" }, { status: 401 });
-  }
+  const authFailure = await assertAdmin(request);
+  if (authFailure) return authFailure;
+  const trustFailure = assertTrustedRequest(request);
+  if (trustFailure) return trustFailure;
   const idParsed = gymSchema.shape.name.safeParse(params.id);
   if (!idParsed.success) {
     return Response.json({ success: false, message: "Invalid gym id" }, { status: 400 });
   }
-  const parsed = gymSchema.partial().safeParse(await request.json().catch(() => null));
+  const parsed = gymUpdateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return Response.json(
       { success: false, message: "Invalid input", error: parsed.error.flatten() },
@@ -50,36 +68,44 @@ export const PATCH: APIRoute = async ({ request, params }) => {
     const updated = await updateTrackerGym(idParsed.data, updates);
     if (!updated) return Response.json({ success: false, message: "Gym not found" }, { status: 404 });
     return Response.json({ success: true, message: "Gym updated" } satisfies GymMutationResult);
-  } catch (err) {
+  } catch (error) {
+    console.error("Failed to update gym", error);
     return Response.json(
-      { success: false, message: (err as Error)?.message || "Failed to update gym" },
+      { success: false, message: "Failed to update gym" },
       { status: 500 },
     );
   }
 };
 
 export const DELETE: APIRoute = async ({ request, params }) => {
-  if (!(await assertAdmin(request))) {
-    return Response.json({ success: false, message: "Unauthorized" }, { status: 401 });
+  const authFailure = await assertAdmin(request);
+  if (authFailure) return authFailure;
+  if (!isTrustedOrigin(request.headers.get("origin"))) {
+    return Response.json({ success: false, message: "Invalid origin" }, { status: 403 });
   }
-  const id = params.id;
-  if (!id) {
+  const idParsed = gymSchema.shape.name.safeParse(params.id);
+  if (!idParsed.success) {
     return Response.json({ success: false, message: "Invalid gym id" }, { status: 400 });
   }
   try {
-    const depCount = await gymReadingCount(id);
-    if (depCount > 0) {
-      return Response.json({
-        success: false,
-        message: `Cannot delete: ${depCount} historical count record(s) reference this gym. Deactivate it instead.`,
-      });
+    const result = await deleteTrackerGym(idParsed.data);
+    if (result.deleted) {
+      return Response.json({ success: true, message: "Gym deleted" } satisfies GymMutationResult);
     }
-    const deleted = await deleteTrackerGym(id);
-    if (!deleted) return Response.json({ success: false, message: "Gym not found" }, { status: 404 });
-    return Response.json({ success: true, message: "Gym deleted" } satisfies GymMutationResult);
-  } catch (err) {
+    if (result.reason === "not_found") {
+      return Response.json({ success: false, message: "Gym not found" }, { status: 404 });
+    }
     return Response.json(
-      { success: false, message: (err as Error)?.message || "Failed to delete gym" },
+      {
+        success: false,
+        message: `Cannot delete: ${result.count} historical count record(s) reference this gym. Deactivate it instead.`,
+      },
+      { status: 409 },
+    );
+  } catch (error) {
+    console.error("Failed to delete gym", error);
+    return Response.json(
+      { success: false, message: "Failed to delete gym" },
       { status: 500 },
     );
   }

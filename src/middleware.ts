@@ -1,5 +1,9 @@
 import { defineMiddleware } from "astro:middleware";
 import { getCurrentUser } from "./lib/session";
+import {
+  getCachedResponse,
+  isCacheablePageRequest,
+} from "./lib/server/page-cache";
 
 interface IpRecord {
   count: number;
@@ -240,14 +244,12 @@ function isNonHumanRequest(userAgent: string) {
 function shouldRedirectToHttps(request: Request) {
   if (process.env.NODE_ENV !== "production") return false;
   const proto = request.headers.get("x-forwarded-proto");
-  const preview = process.env.PRIVATE_PREVIEW_ORIGIN;
   const host = request.headers.get("host");
-  if (
-    preview &&
-    preview === process.env.BETTER_AUTH_URL &&
-    preview === `http://${host}`
-  )
-    return false;
+  const previewOrigins = (process.env.PRIVATE_PREVIEW_ORIGIN ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (host && previewOrigins.includes(`http://${host}`)) return false;
   const authUrl = process.env.BETTER_AUTH_URL || process.env.ORIGIN;
   const hostname = authUrl ? new URL(authUrl).hostname : new URL(request.url).hostname;
   const isLocalhost =
@@ -270,7 +272,7 @@ function applySecurityHeaders(response: Response) {
     "frame-src 'none'",
   ];
   const base = process.env.BETTER_AUTH_URL || process.env.ORIGIN || "";
-  if (process.env.NODE_ENV === "production" && !base.startsWith("http://localhost:")) {
+  if (process.env.NODE_ENV === "production" && base.startsWith("https://")) {
     directives.push("upgrade-insecure-requests");
   }
   const headers = new Headers(response.headers);
@@ -283,7 +285,7 @@ function applySecurityHeaders(response: Response) {
     "camera=(), microphone=(), geolocation=()",
   );
   headers.set("Cross-Origin-Opener-Policy", "same-origin");
-  if (process.env.NODE_ENV === "production" && !base.startsWith("http://localhost:")) {
+  if (process.env.NODE_ENV === "production" && base.startsWith("https://")) {
     headers.set(
       "Strict-Transport-Security",
       "max-age=31536000; includeSubDomains; preload",
@@ -360,6 +362,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
         }),
       );
     }
+  }
+
+  if (isCacheablePageRequest(request, pathname)) {
+    const cacheKey = pathname + url.search;
+    return applySecurityHeaders(
+      await getCachedResponse(cacheKey, () => next()),
+    );
   }
 
   return applySecurityHeaders(await next());

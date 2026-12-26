@@ -18,7 +18,6 @@ export default function NationalMap(props: {
   active: string;
   choose: (state: string) => void;
 }) {
-  const { regions, choose } = props;
   return (
     <div
       class="national-map night-map"
@@ -28,18 +27,18 @@ export default function NationalMap(props: {
       <div class="national-canvas">
         <svg viewBox="0 0 770 600" aria-hidden="true">
           {Object.entries(paths).map(([state, d]) => {
-            const available = regions.some((r) => r.state === state);
+            const available = props.regions.some((r) => r.state === state);
             return (
               <path
                 class={available ? "available" : ""}
                 d={d}
-                onClick={() => available && choose(state)}
+                onClick={() => available && props.choose(state)}
               />
             );
           })}
           {Object.entries(locations).map(
             ([state, [x, y, lx, ly]]) =>
-              regions.some((r) => r.state === state) && (
+              props.regions.some((r) => r.state === state) && (
                 <g>
                   <path
                     d={`M${x} ${y} L${lx} ${ly}`}
@@ -59,7 +58,7 @@ export default function NationalMap(props: {
               ),
           )}
         </svg>
-        {regions.map((r) => {
+        {props.regions.map((r) => {
           const point = locations[r.state];
           if (!point) return null;
           const [, , x, y, city] = point;
@@ -70,7 +69,7 @@ export default function NationalMap(props: {
                 left: (x / 770) * 100 + "%",
                 top: (y / 600) * 100 + "%",
               }}
-              onClick={() => choose(r.state)}
+              onClick={() => props.choose(r.state)}
               aria-label={`Explore ${r.state}, ${r.members.length} gyms`}
             >
               <strong>{r.state}</strong>

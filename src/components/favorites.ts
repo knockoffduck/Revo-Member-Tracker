@@ -27,7 +27,7 @@ export function favorites() {
       if (account === undefined)
         localStorage.setItem("gymFavorites", JSON.stringify(next));
       else {
-        if (account === "null" || next.length > 20) throw Error();
+        if (next.length > 20) throw Error();
         const response = await fetch("/api/account/gym-preferences", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

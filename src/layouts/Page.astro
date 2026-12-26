@@ -1,13 +1,13 @@
 ---
 import "../style.css";
 import "../styles/replay.css";
-import "../styles/map.css";
 import TrackerNav from "../components/TrackerNav";
 import Footer from "../components/Footer";
 import HeaderMenu from "../components/HeaderMenu.astro";
 import { Clock, ArrowLeft, ChevronDown } from "lucide-solid";
 import Toaster from "../components/Toaster";
 import { getCurrentUser } from "../lib/session";
+import { dateTimeFormat } from "../lib/intl-cache";
 const {
   title,
   description = "Live member counts for every Revo Fitness gym, with peak times, squat rack availability and weekly averages so you can train when it is quiet.",
@@ -15,28 +15,39 @@ const {
   noindex = false,
   ogImage = "/opengraph-image.png",
 } = Astro.props;
-Astro.response.headers.set("Cache-Control", "private, no-store");
+const hasSessionCookie =
+  Astro.cookies.has("better-auth.session_token") ||
+  Astro.cookies.has("__Secure-better-auth.session_token");
+Astro.response.headers.set(
+  "Cache-Control",
+  hasSessionCookie
+    ? "private, no-store"
+    : "public, max-age=0, must-revalidate",
+);
+if (!hasSessionCookie) Astro.response.headers.set("Vary", "Cookie");
 const detail = /^\/gyms\/[^/]+\/?$/.test(Astro.url.pathname);
+const needsToaster =
+  Astro.url.pathname === "/account" ||
+  Astro.url.pathname.startsWith("/account/") ||
+  Astro.url.pathname.startsWith("/auth/") ||
+  Astro.url.pathname === "/admin" ||
+  Astro.url.pathname.startsWith("/admin/");
 let profile: { name: string; email: string; isAdmin?: boolean } | undefined;
 let account: string[] | undefined;
 try {
-  if (
-    Astro.cookies.has("better-auth.session_token") ||
-    Astro.cookies.has("__Secure-better-auth.session_token")
-  ) {
+  if (hasSessionCookie) {
     const user = await getCurrentUser(Astro.request.headers);
     if (user) {
       profile = user;
       account = user.gymPreferences;
     }
   }
-} catch {
-  account = undefined;
-}
+} catch {}
+if (profile) Astro.response.headers.set("X-Revo-Auth", "1");
 const siteUrl = process.env.PUBLIC_BASE_URL || process.env.ORIGIN || "https://revotracker.dvcklab.com";
 const pageUrl = new URL(canonical, siteUrl).toString();
 const fullTitle = title === "Revo Tracker" ? title : `${title} | Revo Tracker`;
-const clock = new Intl.DateTimeFormat("en-AU", {
+const clock = dateTimeFormat("en-AU", {
   timeZone: "Australia/Perth",
   weekday: "short",
   day: "numeric",
@@ -175,11 +186,15 @@ const clock = new Intl.DateTimeFormat("en-AU", {
         </div>
         <TrackerNav
           path={Astro.url.pathname}
-          saved={Astro.url.searchParams.get("view") === "saved"}
+          saved={
+            Astro.url.searchParams.get("view") === "saved" ||
+            (Astro.url.searchParams.get("view") !== "all" &&
+              (account?.length ?? 0) > 0)
+          }
         />
         <div class="hidden lg:flex ml-auto items-center gap-2 text-sm text-muted-foreground">
           <Clock size={15} />
-          {clock} AWST
+          <span id="header-clock">{clock} AWST</span>
           <HeaderMenu admin={profile?.isAdmin} />
         </div>
         <div class="flex shrink-0 items-center gap-3">
@@ -243,8 +258,17 @@ const clock = new Intl.DateTimeFormat("en-AU", {
       <slot />
     </main>
     <Footer />
-    <Toaster client:load />
+    {needsToaster && <Toaster client:load />}
     <script>
+      if ("serviceWorker" in navigator) {
+        const notifyAuth = () =>
+          navigator.serviceWorker.controller?.postMessage({
+            type: "AUTH_STATE",
+            value: document.body.hasAttribute("data-account"),
+          });
+        notifyAuth();
+        navigator.serviceWorker.addEventListener("controllerchange", notifyAuth);
+      }
       const menus =
         document.querySelectorAll<HTMLDetailsElement>("[data-menu]");
       function close(menu: HTMLDetailsElement) {
@@ -296,6 +320,22 @@ const clock = new Intl.DateTimeFormat("en-AU", {
           history.back();
         }
       });
+      const clockEl = document.querySelector<HTMLElement>("#header-clock");
+      if (clockEl) {
+        const updateClock = () => {
+          clockEl.textContent =
+            new Intl.DateTimeFormat("en-AU", {
+              timeZone: "Australia/Perth",
+              weekday: "short",
+              day: "numeric",
+              month: "short",
+              hour: "numeric",
+              minute: "2-digit",
+            }).format(new Date()) + " AWST";
+        };
+        updateClock();
+        setInterval(updateClock, 60000);
+      }
       document
         .querySelector("#signout")
         ?.addEventListener("click", async () => {

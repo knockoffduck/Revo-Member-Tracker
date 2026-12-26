@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
 import {
   ChevronLeft,
   ChevronRight,
@@ -49,6 +49,7 @@ export default function AdminUsers() {
   let editDialog: HTMLDialogElement | undefined;
   let deleteDialog: HTMLDialogElement | undefined;
   let timer: ReturnType<typeof setTimeout>;
+  let fetchSequence = 0;
 
   createEffect(() => {
     const value = q();
@@ -61,31 +62,47 @@ export default function AdminUsers() {
   onCleanup(() => clearTimeout(timer));
 
   async function fetchUsers() {
+    const sequence = ++fetchSequence;
+    const current = untrack(pagination);
     setLoading(true);
     try {
       const url = buildProxyUrl(baseUrl(), "/admin/users", {
         q: debouncedQ() || undefined,
-        limit: pagination().limit,
-        offset: pagination().offset,
+        limit: current.limit,
+        offset: current.offset,
         sort: sort(),
         order: order(),
       });
-      const res = await fetch(url, { headers: { "Content-Type": "application/json" } });
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000),
+      });
       const json = (await res.json().catch(() => ({}))) as {
         success?: boolean;
         data?: { users: AdminUser[]; pagination: Pagination };
         error?: string;
       };
+      if (sequence !== fetchSequence) return;
       if (!res.ok || !json.success) {
         toast.error(json.error || `Failed to load users (HTTP ${res.status})`);
         return;
       }
       setUsers(json.data?.users ?? []);
-      setPagination(json.data?.pagination ?? pagination());
+      const next = json.data?.pagination;
+      if (
+        next &&
+        (next.limit !== current.limit ||
+          next.offset !== current.offset ||
+          next.total !== current.total)
+      ) {
+        setPagination(next);
+      }
     } catch (err) {
-      toast.error((err as Error).message || "Failed to load users");
+      if (sequence === fetchSequence) {
+        toast.error((err as Error).message || "Failed to load users");
+      }
     } finally {
-      setLoading(false);
+      if (sequence === fetchSequence) setLoading(false);
     }
   }
   createEffect(() => {
@@ -107,6 +124,7 @@ export default function AdminUsers() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15000),
       });
       const json = (await res.json().catch(() => ({}))) as {
         success?: boolean;
@@ -115,6 +133,7 @@ export default function AdminUsers() {
       };
       if (!res.ok || !json.success) {
         toast.error(json.error || `Update failed (HTTP ${res.status})`);
+        setUsers((prev) => prev.map((u) => (u.id === id ? { ...u } : u)));
         return false;
       }
       setUsers((prev) => prev.map((u) => (u.id === id ? json.data ?? u : u)));
@@ -134,6 +153,7 @@ export default function AdminUsers() {
       const res = await fetch(buildProxyUrl(baseUrl(), `/admin/users/${id}`), {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000),
       });
       const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
       if (!res.ok || !json.success) {
@@ -141,7 +161,12 @@ export default function AdminUsers() {
         return;
       }
       setUsers((prev) => prev.filter((u) => u.id !== id));
-      setPagination((p) => ({ ...p, total: Math.max(0, p.total - 1) }));
+      setPagination((p) => {
+        const total = Math.max(0, p.total - 1);
+        const offset =
+          p.offset >= total && p.offset > 0 ? Math.max(0, p.offset - p.limit) : p.offset;
+        return { ...p, offset, total };
+      });
       toast.success("User deleted");
     } catch (err) {
       toast.error((err as Error).message || "Delete failed");

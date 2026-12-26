@@ -18,17 +18,29 @@ export const GET: APIRoute = async ({ request }) => {
   const parsed = requestSchema.safeParse(Object.fromEntries(url.searchParams));
   if (!parsed.success) return new Response(null, { status: 400 });
   const { gym, date } = parsed.data;
-  const meta = await getGymMeta(gym);
+  let meta;
+  try {
+    meta = await getGymMeta(gym);
+  } catch (error) {
+    console.error("Failed to load gym metadata", error);
+    return new Response(null, { status: 500 });
+  }
   if (!meta) return new Response(null, { status: 404 });
   if (date >= resolveGymDate(meta.timezone || "Australia/Perth").today) {
     return new Response(null, { status: 400 });
   }
   const chart = url.searchParams.get("format") === "chart";
-  const body = JSON.stringify(
-    chart
-      ? await getChartReadings(gym, date, meta)
-      : await getGymStats(gym, date, meta),
-  );
+  let body: string;
+  try {
+    body = JSON.stringify(
+      chart
+        ? await getChartReadings(gym, date, meta)
+        : await getGymStats(gym, date, meta),
+    );
+  } catch (error) {
+    console.error("Failed to load gym history", error);
+    return new Response(null, { status: 500 });
+  }
   const etag =
     'W/"' + createHash("sha256").update(body).digest("base64url") + '"';
   const headers = {

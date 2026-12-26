@@ -154,6 +154,9 @@ function ActivityPlot({
             if (e.pointerType !== "touch") hideCursor();
           }}
           onPointerCancel={hideCursor}
+          onPointerUp={(e) => {
+            if (e.pointerType === "touch") hideCursor();
+          }}
           onBlur={hideCursor}
           onFocus={(e) => {
             if (e.target.matches(":focus-visible"))
@@ -382,10 +385,8 @@ export default function Chart({
 
   const lastRecorded =
     lastRecordedIndex >= 0 ? chartData[lastRecordedIndex] : null;
-  // Today's line stops mid-day; a finished day runs to 11:30pm. Only a live day
-  // gets a "now" marker, so a past day never claims to be current.
-  const isInProgress =
-    live && lastRecordedIndex >= 0 && lastRecordedIndex < chartData.length - 1;
+  // Only a live day gets a "now" marker, including the final 23:45 slot.
+  const isInProgress = live && lastRecordedIndex >= 0;
 
   const scale = buildScale(
     chartData.flatMap(({ count, average }) => [count, average]),
@@ -478,21 +479,25 @@ export default function Chart({
           />
 
           <div class="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] text-muted-foreground">
-            <span class="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                class="h-2.5 w-2.5 rounded-[3px]"
-                style={{ "background-color": "hsl(var(--chart-2))" }}
-              />
-              Current
-            </span>
-            <span class="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                class="h-0 w-4 border-t-[1.5px] border-dashed border-muted-foreground/70"
-              />
-              Average
-            </span>
+            {hasCurrentData ? (
+              <span class="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  class="h-2.5 w-2.5 rounded-[3px]"
+                  style={{ "background-color": "hsl(var(--chart-2))" }}
+                />
+                Current
+              </span>
+            ) : null}
+            {trendData.length > 0 ? (
+              <span class="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  class="h-0 w-4 border-t-[1.5px] border-dashed border-muted-foreground/70"
+                />
+                Average
+              </span>
+            ) : null}
             {isInProgress && lastRecorded ? (
               <span class="flex items-center gap-2">
                 <span

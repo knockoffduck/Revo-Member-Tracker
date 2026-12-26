@@ -32,7 +32,17 @@ try {
     await checkFonts(p);
     await p.waitForTimeout(400);
     await p.getByPlaceholder("Find a gym").fill("Belmont");
-    await p.waitForFunction(() => document.querySelectorAll("h2").length < 10);
+    await p.waitForFunction(() =>
+      [...document.querySelectorAll("h2")].some((h) =>
+        h.textContent?.includes("Belmont"),
+      ),
+    );
+    await p.waitForFunction(
+      () =>
+        [...document.querySelectorAll("h2")].every(
+          (h) => !h.textContent || h.textContent.includes("Belmont"),
+        ),
+    );
     if (width === 1280) {
       const layout = p.getByLabel("Column layout");
       await layout.selectOption("2");

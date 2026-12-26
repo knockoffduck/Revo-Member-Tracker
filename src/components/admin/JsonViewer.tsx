@@ -1,16 +1,23 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, onCleanup, Show } from "solid-js";
 import { cn } from "../../lib/utils";
 
 export function JsonViewer(props: { data: unknown; maxHeight?: string; class?: string }) {
   const [copied, setCopied] = createSignal(false);
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(copiedTimer));
   const text = () =>
     typeof props.data === "string" ? props.data : JSON.stringify(props.data, null, 2);
   const isJson = () => typeof props.data !== "string";
 
   async function copy() {
-    await navigator.clipboard.writeText(text());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    try {
+      await navigator.clipboard.writeText(text());
+      setCopied(true);
+      clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
   }
 
   const parts = () => {

@@ -15,8 +15,8 @@ export const getCurrentTrendSlot = (
   referenceTime = dayjs(),
 ) => {
   const nowInGymTz = referenceTime.tz(gymTimezone);
-  const roundedMinutes = nowInGymTz.minute() < 30 ? "00" : "30";
-  const slotTime = `${nowInGymTz.format("HH")}:${roundedMinutes}`;
+  const roundedMinutes = Math.floor(nowInGymTz.minute() / 15) * 15;
+  const slotTime = `${nowInGymTz.format("HH")}:${String(roundedMinutes).padStart(2, "0")}`;
 
   return trendData.find((slot) => slot.time === slotTime) ?? null;
 };

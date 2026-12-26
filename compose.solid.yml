@@ -19,7 +19,7 @@ services:
     volumes:
       - pg:/var/lib/postgresql
       - ./scripts/auth-postgres.sql:/docker-entrypoint-initdb.d/01-auth.sql:ro
-      - ../api/migration/schema.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
+      - ../Revo-Tracker-API/migration/schema.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "revo"]
       interval: 5s
@@ -29,7 +29,7 @@ services:
     image: revo-solid-data
     <<: *service
     build:
-      context: ../api
+      context: ../Revo-Tracker-API
       dockerfile: migration/Dockerfile
     environment:
       REVO_PG: *db
@@ -44,6 +44,8 @@ services:
       PROXY_USERNAME: ${PROXY_USERNAME:-}
       PROXY_PASSWORD: ${PROXY_PASSWORD:-}
       PROXY_INSECURE_TLS: ${PROXY_INSECURE_TLS:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_USER_ID: ${TELEGRAM_USER_ID:-}
   web:
     <<: [*service, *source]
     build:
@@ -55,9 +57,9 @@ services:
       BETTER_AUTH_URL: ${ORIGIN:-http://localhost:4120}
       PUBLIC_BASE_URL: ${ORIGIN:-http://localhost:4120}
       DATA_API: http://data:4111
-      TRACKER_API_URL: http://data:4111
       ADMIN_API_URLS: http://data:4111,https://revotrackerapi.dvcklab.com
       ADMIN_API_TOKEN: ${ADMIN_TOKEN:-}
+      LOCAL_TILES: ${LOCAL_TILES:-false}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       SUPPORT_TO: ${SUPPORT_TO:-ddarm4@gmail.com}
       SUPPORT_FROM: ${SUPPORT_FROM:-Revo Tracker <support@revotracker.dvcklab.com>}
@@ -67,8 +69,6 @@ services:
   gateway:
     image: caddy:2
     restart: unless-stopped
-    environment:
-      SCHEME: ${SCHEME:-http}
     ports: ["127.0.0.1:4120:8080"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

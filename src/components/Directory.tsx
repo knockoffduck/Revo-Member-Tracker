@@ -8,6 +8,7 @@ import {
   type SortKey,
 } from "../app/gyms/_types";
 import { gymAccess } from "../lib/gym-hours";
+import { getCrowdLevelMeta } from "./CrowdLevelBadge";
 import { sortGyms } from "../lib/sortGyms";
 import { getPostcodeCoordinates } from "../lib/postcodeData";
 import type { DataFreshness } from "../lib/fetchData";
@@ -191,7 +192,10 @@ export default function Directory(initial: {
     const gyms = props.data.filter((g) => {
       if ((!s.showClosed || s.quietOnly) && access().get(g.id)?.closed)
         return false;
-      if (s.quietOnly && (g.percentage == null || g.percentage >= 30))
+      if (
+        s.quietOnly &&
+        (g.percentage == null || getCrowdLevelMeta(g.percentage).label !== "Quiet")
+      )
         return false;
       if (s.selectedState !== "All States" && s.selectedState !== g.state)
         return false;
@@ -213,11 +217,16 @@ export default function Directory(initial: {
     return sortGyms(gyms, { key: s.sortKey, direction: s.sortDirection });
   });
   function updateSettings(changes: Partial<Settings>) {
-    set({ ...settings(), ...changes });
+    const previous = settings();
+    const next = { ...previous, ...changes };
+    set(next);
     try {
-      localStorage.setItem(key, JSON.stringify(settings()));
+      localStorage.setItem(key, JSON.stringify(next));
     } catch {}
-    if (changes.favoritesOnly !== undefined && props.view)
+    if (
+      changes.favoritesOnly !== undefined &&
+      changes.favoritesOnly !== previous.favoritesOnly
+    )
       location.replace(
         "/gyms?view=" + (changes.favoritesOnly ? "saved" : "all"),
       );
@@ -249,8 +258,11 @@ export default function Directory(initial: {
       if (
         typeof s.query === "string" &&
         typeof s.selectedState === "string" &&
+        (s.selectedState === defaults.selectedState ||
+          uniqueStates().includes(s.selectedState)) &&
         typeof s.quietOnly === "boolean" &&
         typeof s.showClosed === "boolean" &&
+        (s.favoritesOnly === undefined || typeof s.favoritesOnly === "boolean") &&
         ["asc", "desc"].includes(s.sortDirection) &&
         SORT_OPTIONS.some((o) => o.key === s.sortKey)
       )
@@ -415,7 +427,6 @@ export default function Directory(initial: {
         ) : null}
 
         <div class="relative z-20 mb-5 border-b border-border pb-5">
-          {/* Search row */}
           <div class="flex items-center gap-2">
             <div class="relative min-w-0 flex-1">
               <Search

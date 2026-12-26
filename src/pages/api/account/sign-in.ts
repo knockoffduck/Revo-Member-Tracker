@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { z } from "zod";
-import { auth, baseAuthUrl, isTrustedOrigin } from "../../../lib/auth";
+import { auth, isTrustedOrigin } from "../../../lib/auth";
 import { enforceRateLimit } from "../../../lib/security";
 
 const DUMMY_DOMAIN = "@revo.local";
@@ -20,6 +20,13 @@ export const POST: APIRoute = async ({ request }) => {
       { success: false, message: (error as Error).message },
       { status: 429 },
     );
+  }
+  if (!request.headers.get("content-type")?.includes("application/json")) {
+    return Response.json({ success: false, message: "Invalid content type" }, { status: 415 });
+  }
+  const caller = request.headers.get("origin");
+  if (caller && !isTrustedOrigin(caller)) {
+    return Response.json({ success: false, message: "Invalid origin" }, { status: 403 });
   }
   let raw: unknown;
   try {
@@ -42,13 +49,6 @@ export const POST: APIRoute = async ({ request }) => {
   const target = new URL("/api/auth/sign-in/email", request.url);
   const headers = new Headers(request.headers);
   headers.set("Content-Type", "application/json");
-  const caller = request.headers.get("origin");
-  headers.set(
-    "Origin",
-    caller && isTrustedOrigin(caller)
-      ? caller
-      : new URL(baseAuthUrl()).origin,
-  );
   return auth.handler(
     new Request(target, {
       method: "POST",

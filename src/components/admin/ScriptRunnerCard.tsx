@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import {
   AlertCircle,
   CheckCircle2,
@@ -10,9 +10,11 @@ import {
   XCircle,
 } from "lucide-solid";
 import { Badge, Button } from "../ui";
-import { cn } from "../../lib/utils";
 import { buildProxyUrl } from "./base";
+import { formatElapsed } from "./format";
 import { JsonViewer } from "./JsonViewer";
+import { LogRow } from "./LogRow";
+import { readSseData } from "./sse";
 
 export type ScriptOption = {
   key: string;
@@ -23,7 +25,6 @@ export type ScriptOption = {
   description?: string;
 };
 export type ScriptDef = {
-  id: string;
   title: string;
   description: string;
   endpoint: string;
@@ -37,19 +38,6 @@ type LogLine = {
   message: string;
   timestamp: string;
 };
-
-function formatElapsed(ms: number) {
-  if (ms < 1000) return `${ms}ms`;
-  const s = Math.floor(ms / 1000);
-  if (s < 60) return `${s}.${Math.floor((ms % 1000) / 100)}s`;
-  const m = Math.floor(s / 60);
-  return `${m}m ${s % 60}s`;
-}
-function formatTime(ts: string) {
-  const d = new Date(ts);
-  if (isNaN(d.getTime())) return ts;
-  return d.toLocaleTimeString("en-GB", { hour12: false });
-}
 
 export function ScriptRunnerCard(props: { script: ScriptDef; base: () => string }) {
   const [status, setStatus] = createSignal<JobStatus>("idle");
@@ -69,6 +57,7 @@ export function ScriptRunnerCard(props: { script: ScriptDef; base: () => string 
   let abort: AbortController | null = null;
   let ticker: ReturnType<typeof setInterval> | null = null;
   let startTs: number | null = null;
+  let runSequence = 0;
 
   createEffect(() => {
     logs();
@@ -81,6 +70,10 @@ export function ScriptRunnerCard(props: { script: ScriptDef; base: () => string 
       ticker = null;
     }
   }
+  onCleanup(() => {
+    abort?.abort();
+    stopTicker();
+  });
 
   async function run() {
     if (
@@ -88,6 +81,7 @@ export function ScriptRunnerCard(props: { script: ScriptDef; base: () => string 
       !window.confirm(`Run "${props.script.title}"? This may take a while.`)
     )
       return;
+    const sequence = ++runSequence;
     abort?.abort();
     abort = new AbortController();
     const { signal } = abort;
@@ -117,77 +111,58 @@ export function ScriptRunnerCard(props: { script: ScriptDef; base: () => string 
         return;
       }
       setStatus("running");
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
       let finalResult: unknown = null;
-      signal.addEventListener("abort", () => reader.cancel());
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let idx;
-        while ((idx = buffer.indexOf("\n\n")) !== -1) {
-          const raw = buffer.slice(0, idx);
-          buffer = buffer.slice(idx + 2);
-          let data = "";
-          for (const line of raw.split("\n")) {
-            if (line.startsWith(":")) continue;
-            const colon = line.indexOf(":");
-            if (colon === -1) continue;
-            const field = line.slice(0, colon).trim();
-            const val = line.slice(colon + 1).trimStart();
-            if (field === "data") data = data ? data + "\n" + val : val;
-          }
-          if (!data) continue;
-          try {
-            const payload = JSON.parse(data);
-            if (payload.type === "log") {
-              setLogs((prev) =>
-                [
-                  ...prev,
-                  {
-                    level: payload.level ?? "info",
-                    stage: payload.stage,
-                    message: payload.message ?? "",
-                    timestamp: payload.timestamp ?? new Date().toISOString(),
-                  },
-                ].slice(-2000),
-              );
-            } else if (payload.type === "result") {
-              finalResult = payload.data;
-            } else if (payload.type === "error") {
-              setStatus("error");
-              setError(payload.message ?? "Script error");
-            } else if (payload.type !== "done") {
-              setLogs((prev) =>
-                [
-                  ...prev,
-                  { level: "info", message: data, timestamp: new Date().toISOString() },
-                ].slice(-2000),
-              );
-            }
-          } catch {
+      for await (const data of readSseData(res.body, signal)) {
+        try {
+          const payload = JSON.parse(data);
+          if (payload.type === "log") {
             setLogs((prev) =>
               [
                 ...prev,
-                { level: "stdout", message: data, timestamp: new Date().toISOString() },
+                {
+                  level: payload.level ?? "info",
+                  stage: payload.stage,
+                  message: payload.message ?? "",
+                  timestamp: payload.timestamp ?? new Date().toISOString(),
+                },
+              ].slice(-2000),
+            );
+          } else if (payload.type === "result") {
+            finalResult = payload.data;
+          } else if (payload.type === "error") {
+            setStatus("error");
+            setError(payload.message ?? "Script error");
+          } else if (payload.type !== "done") {
+            setLogs((prev) =>
+              [
+                ...prev,
+                { level: "info", message: data, timestamp: new Date().toISOString() },
               ].slice(-2000),
             );
           }
+        } catch {
+          setLogs((prev) =>
+            [
+              ...prev,
+              { level: "stdout", message: data, timestamp: new Date().toISOString() },
+            ].slice(-2000),
+          );
         }
       }
       setResult(finalResult);
       setStatus((prev) => (prev === "error" || prev === "cancelled" ? prev : "success"));
     } catch (err) {
+      if (sequence !== runSequence) return;
       if ((err as Error).name === "AbortError") setStatus("cancelled");
       else {
         setStatus("error");
         setError((err as Error).message ?? String(err));
       }
     } finally {
-      stopTicker();
-      if (startTs != null) setElapsedMs(Date.now() - startTs);
+      if (sequence === runSequence) {
+        stopTicker();
+        if (startTs != null) setElapsedMs(Date.now() - startTs);
+      }
     }
   }
   function cancel() {
@@ -293,18 +268,12 @@ export function ScriptRunnerCard(props: { script: ScriptDef; base: () => string 
         <Show when={logs().length > 0} fallback={<p class="italic text-zinc-500">No output yet. Click Run to start the script.</p>}>
           <For each={logs()}>
             {(l) => (
-              <div class="flex gap-2">
-                <span class="shrink-0 text-zinc-500">{formatTime(l.timestamp)}</span>
-                {l.stage && <span class="shrink-0 text-cyan-400">[{l.stage}]</span>}
-                <span class={cn(
-                  l.level === "error" && "text-red-400",
-                  l.level === "warn" && "text-yellow-300",
-                  l.level === "success" && "text-green-400",
-                  l.level === "debug" && "text-zinc-400",
-                  l.level === "stderr" && "text-orange-300",
-                  ["info", "stdout"].includes(l.level) && "text-zinc-100",
-                )}>{l.message}</span>
-              </div>
+              <LogRow
+                level={l.level}
+                stage={l.stage}
+                message={l.message}
+                timestamp={l.timestamp}
+              />
             )}
           </For>
         </Show>

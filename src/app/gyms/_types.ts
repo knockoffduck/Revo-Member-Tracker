@@ -2,7 +2,6 @@ export type Gym = {
   id: string;
   created: string;
   count: number;
-  ratio: number;
   gymName: string;
   /** Null when the latest reading has no percentage: unknown, not quiet. */
   percentage: number | null;
@@ -15,12 +14,6 @@ export type Gym = {
   squatRacks: number;
   postcode: number;
   address: string;
-};
-
-export type GymResponse = {
-  fetchedAt: number;
-  timestamp: string;
-  data: Gym[]; // Contains all entries with the same latest `created_at`
 };
 
 export type SortKey =

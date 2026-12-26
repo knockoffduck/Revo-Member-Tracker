@@ -9,4 +9,4 @@ services:
       # Account writes are same-origin; allow loopback in addition to the two
       # private preview addresses so local browser checks can sign in and out.
       BETTER_AUTH_TRUSTED_ORIGINS: "http://localhost:4120,http://127.0.0.1:4120,http://${TAILSCALE_IP}:4120,http://${LAN_IP}:4120"
-      PRIVATE_PREVIEW_ORIGIN: "http://${TAILSCALE_IP}:4120"
+      PRIVATE_PREVIEW_ORIGIN: "http://${TAILSCALE_IP}:4120,http://${LAN_IP}:4120"

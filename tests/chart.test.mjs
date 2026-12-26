@@ -5,8 +5,8 @@ const sample = (time, count) => ({ created: `2026-12-15T${time}:00Z`, count });
 
 test("chart timeline keeps gaps and uses the freshest reading in each 15 minute slot", () => {
   const timeline = buildTimeline([
-    sample("07:00", 19),
     sample("07:05", 0),
+    sample("07:00", 19),
     sample("07:15", 22),
     sample("08:00", 43),
   ]);

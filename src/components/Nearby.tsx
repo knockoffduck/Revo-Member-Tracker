@@ -31,7 +31,7 @@ export default function Nearby({ nearbyGyms }: { nearbyGyms: NearbyGym[] }) {
                 </span>
               </div>
               <div class="flex items-center gap-2">
-                <CrowdLevelBadge percentage={gym.percentage} size="sm" />
+                <CrowdLevelBadge percentage={gym.percentage} />
               </div>
             </a>
           ))}

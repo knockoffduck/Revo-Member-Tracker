@@ -1,49 +1,25 @@
-# Design Guide - Revo Member Tracker
+# Design Guide — Revo Member Tracker
 
-## Design System Overview
-The project uses a custom design system built on top of **Tailwind CSS** and **shadcn/ui**. It supports both Light and Dark modes using CSS variables for semantic color tokens.
+The UI is an Astro/Solid app using Tailwind CSS v4 with semantic HSL tokens.
 
 ## Typography
-- **Primary Font**: `DM Sans` / `Space Grotesk` loaded from `/replay/*.woff2`
-- **Usage**: Applied globally via `body` in `app/layout.tsx`.
 
-## Colors
-The color palette is defined in `app/globals.css` using HSL values. This allows for dynamic theming (Dark/Light mode).
+- Primary font: `DM Sans` (`/replay/dm-sans.woff2`), headings `Space Grotesk` (`/replay/space-grotesk.woff2`).
+- Fonts are declared in `src/styles/replay.css` and preloaded in `src/layouts/Page.astro`.
 
-### Semantic Tokens
-| Token | Description |
-|-------|-------------|
-| `background` | Page background color |
-| `foreground` | Default text color |
-| `primary` | Primary brand color (usually dark in light mode, light in dark mode) |
-| `secondary` | Secondary background/accents |
-| `accent` | Highlighted elements or interactive states |
-| `muted` | De-emphasized text or backgrounds |
-| `destructive` | Error states or delete actions |
-| `card` | Background for card components |
-| `border` | Border color for inputs and dividers |
+## Colours
 
-### Radius
-- **Default Radius**: `0.5rem` (8px) - Used for buttons, inputs, and cards.
+Design tokens live in `src/styles/tokens.css` and `src/style.css`. Light-mode overrides and the dark palette are defined in `src/style.css`. Use semantic Tailwind classes such as `bg-background`, `text-foreground`, `bg-card`, `text-muted-foreground`, `bg-primary`, `bg-destructive`, `border-border`, `ring-ring`.
+
+Chart and crowd colours use `--chart-2`, `--chart-3` and `--chart-4`. Do not add raw hex colours in Solid components.
 
 ## Components
-The UI is composed of atomic components located in `components/ui`. These are built using **Radix UI** primitives for accessibility and styled with Tailwind.
 
-### Common Components
-- **Button**: Supports variants (default, destructive, outline, secondary, ghost, link).
-- **Input / Form**: Standardized inputs with label and error states.
-- **Toast**: For ephemeral notifications (`sonner` or `radix` based).
-- **Dialog/Modal**: For overlays.
+Shared primitives live in `src/components/ui.tsx`: `Button`, `Input`, `Textarea`, `Label`, `Badge` and `Switch`. Cards are in `src/components/Card.tsx`. Icons come from `lucide-solid`.
 
-## Icons
-- **Library**: `lucide-react`
-- **Usage**: Import icons directly from the library (e.g., `import { User } from "lucide-react"`).
+## Guidelines
 
-## Usage Guidelines
-1. **Utility First**: Use Tailwind utility classes for layout (flex, grid, spacing).
-2. **Semantic Colors**: Always use `bg-primary`, `text-muted-foreground`, etc., instead of hardcoded hex values to ensure dark mode compatibility.
-3. **Components**: Prefer using the pre-built components in `components/ui` over building from scratch.
-4. **Spacing**: Use standard Tailwind spacing scale (`p-4`, `m-2`, `gap-4`).
-
-## Dark Mode
-Dark mode is implemented via the `dark` class on the root element. Colors automatically switch values based on the CSS variables defined in `app/globals.css`.
+1. Use Tailwind utilities for layout and spacing.
+2. Use semantic tokens for colour so dark mode keeps contrast.
+3. Reuse `src/components/ui.tsx` and `Card.tsx` instead of adding duplicate primitives.
+4. Respect reduced motion: transitions are disabled globally under `prefers-reduced-motion`.

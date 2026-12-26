@@ -5,6 +5,9 @@
   "packageManager": "bun@1.4.4",
   "scripts": {
     "dev": "astro dev",
+    "dev:bg": "node scripts/dev-bg.mjs start",
+    "dev:stop": "node scripts/dev-bg.mjs stop",
+    "dev:status": "node scripts/dev-bg.mjs status",
     "build": "astro build",
     "start": "node dist/server/entry.mjs",
     "check": "astro check",
@@ -56,8 +59,8 @@
     "prettier": "^3.10.3",
     "prettier-plugin-astro": "^1.1.2",
     "tailwindcss": "^4.3.5",
-    "tailwindcss-animate": "^1.0.7",
     "tsx": "^4.23.15",
-    "typescript": "5"
+    "typescript": "5",
+    "vite-plugin-solid": "^2.11.17"
   }
 }

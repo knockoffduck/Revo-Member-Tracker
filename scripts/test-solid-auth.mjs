@@ -21,11 +21,11 @@ async function call(path, body, expected = 200) {
 const pref = "/api/account/gym-preferences";
 const credentials = {
   email: randomUUID() + "@example.com",
-  password: randomUUID(),
+  password: randomUUID() + "Aa1",
 };
 await call(pref, ["Belmont"], 401);
 const signup = await (
-  await call("/api/auth/sign-up/email", {
+  await call("/api/account/sign-up", {
     ...credentials,
     name: "Migration test",
   })
@@ -37,7 +37,7 @@ assert.deepEqual((await (await call(pref)).json())[0].GymPreferences, [
   "Belmont",
 ]);
 await call("/api/auth/sign-out", {});
-await call("/api/auth/sign-in/email", credentials);
+await call("/api/account/sign-in", credentials);
 assert.deepEqual((await (await call(pref)).json())[0].GymPreferences, [
   "Belmont",
 ]);

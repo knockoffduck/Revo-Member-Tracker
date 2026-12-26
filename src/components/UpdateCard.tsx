@@ -18,7 +18,14 @@ function categoryColor(category: Category) {
 
 function parseTimestamp(value?: string | null) {
   if (!value || !value.trim()) return null;
-  const date = new Date(value.trim().replace(" ", "T"));
+  const trimmed = value.trim();
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+  const normalized = trimmed.includes("T")
+    ? trimmed
+    : trimmed.includes(" ")
+      ? trimmed.replace(" ", "T")
+      : `${trimmed}T00:00:00`;
+  const date = new Date(hasZone ? normalized : normalized + "Z");
   if (!Number.isFinite(date.getTime())) return null;
   return date;
 }
@@ -35,6 +42,7 @@ export function UpdateCard(props: {
       day: "numeric",
       month: "long",
       year: "numeric",
+      timeZone: "Australia/Perth",
     });
   return (
     <div class="mb-6 w-full rounded-xl border bg-card text-card-foreground shadow-sm">

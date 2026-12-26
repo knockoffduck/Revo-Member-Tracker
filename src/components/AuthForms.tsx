@@ -7,7 +7,17 @@ const fieldClass =
   "flex h-11 w-full rounded-md border border-input bg-background/70 pl-9 pr-3 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
 function safeNext(raw: string | null | undefined) {
-  return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/gyms";
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) {
+    return "/gyms";
+  }
+  try {
+    const url = new URL(raw, location.origin);
+    return url.origin === location.origin
+      ? `${url.pathname}${url.search}${url.hash}`
+      : "/gyms";
+  } catch {
+    return "/gyms";
+  }
 }
 
 export function SignInForm(props: { next?: string }) {
@@ -25,6 +35,7 @@ export function SignInForm(props: { next?: string }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
+        signal: AbortSignal.timeout(15000),
       });
       const json = (await response.json().catch(() => ({}))) as {
         message?: string;
@@ -104,7 +115,10 @@ export function SignInForm(props: { next?: string }) {
         </form>
         <div class="mt-6 text-center text-sm text-muted-foreground">
           Don&apos;t have an account?{" "}
-          <a href="/auth/sign-up" class="font-medium text-primary underline underline-offset-4">
+          <a
+            href={props.next ? `/auth/sign-up?next=${encodeURIComponent(props.next)}` : "/auth/sign-up"}
+            class="font-medium text-primary underline underline-offset-4"
+          >
             Create one for free
           </a>
         </div>
@@ -113,7 +127,7 @@ export function SignInForm(props: { next?: string }) {
   );
 }
 
-export function SignUpForm() {
+export function SignUpForm(props: { next?: string }) {
   const [pending, setPending] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
 
@@ -128,6 +142,7 @@ export function SignUpForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
+        signal: AbortSignal.timeout(15000),
       });
       const json = (await response.json().catch(() => ({}))) as {
         message?: string;
@@ -137,7 +152,7 @@ export function SignUpForm() {
         return;
       }
       toast.success("Account created successfully");
-      location.assign("/gyms");
+      location.assign(safeNext(props.next));
     } catch {
       setError("We couldn't reach the account service. Please try again in a moment.");
     } finally {
@@ -224,10 +239,17 @@ export function AccountContent(props: { user: { id: string; email: string; name:
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email() }),
+        signal: AbortSignal.timeout(15000),
       });
       const json = (await response.json().catch(() => ({}))) as { success?: boolean; message?: string };
-      if (json.success) toast.success("Success", json.message);
-      else toast.error("Error", json.message || "Failed to update email");
+      if (response.ok && json.success) {
+        toast.success("Success", json.message);
+        setEmail((value) => value.trim());
+      } else {
+        toast.error("Error", json.message || "Failed to update email");
+      }
+    } catch (error) {
+      toast.error("Error", error instanceof Error ? error.message : "Failed to update email");
     } finally {
       setPendingEmail(false);
     }
@@ -243,12 +265,21 @@ export function AccountContent(props: { user: { id: string; email: string; name:
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
+        signal: AbortSignal.timeout(15000),
       });
       const json = (await response.json().catch(() => ({}))) as { success?: boolean; message?: string };
-      if (json.success) {
+      if (response.ok && json.success) {
         toast.success("Success", json.message);
         form.reset();
-      } else toast.error("Error", json.message || "Failed to update password");
+      } else {
+        const message = json.message || "Failed to update password";
+        toast.error("Error", message);
+        if (/fresh|session/i.test(message)) {
+          location.assign("/auth/sign-in?next=/account");
+        }
+      }
+    } catch (error) {
+      toast.error("Error", error instanceof Error ? error.message : "Failed to update password");
     } finally {
       setPendingPassword(false);
     }
@@ -261,26 +292,42 @@ export function AccountContent(props: { user: { id: string; email: string; name:
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: "{}",
+        signal: AbortSignal.timeout(15000),
       });
       if (!response.ok) {
         const json = (await response.json().catch(() => ({}))) as { message?: string };
-        toast.error("Error", json.message || "Failed to delete account");
+        const message = json.message || "Failed to delete account";
+        toast.error("Error", message);
+        if (/fresh|session/i.test(message)) {
+          location.assign("/auth/sign-in?next=/account");
+        }
         return;
       }
       toast.success("Success", "Account deleted successfully");
       location.assign("/");
+    } catch (error) {
+      toast.error("Error", error instanceof Error ? error.message : "Failed to delete account");
     } finally {
       setPendingDelete(false);
     }
   }
 
   async function signOut() {
-    await fetch("/api/auth/sign-out", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    });
-    location.assign("/auth/sign-in");
+    try {
+      const response = await fetch("/api/auth/sign-out", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) {
+        toast.error("Error", "Failed to sign out");
+        return;
+      }
+      location.assign("/auth/sign-in");
+    } catch (error) {
+      toast.error("Error", error instanceof Error ? error.message : "Failed to sign out");
+    }
   }
 
   return (
@@ -419,12 +466,15 @@ export function GymPreferences(props: {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(selected()),
+        signal: AbortSignal.timeout(15000),
       });
       if (!response.ok) {
         toast.error("Error", "Failed to save gym preferences");
         return;
       }
       toast.success("Preferences saved", `${selected().length} gym(s) selected`);
+    } catch (error) {
+      toast.error("Error", error instanceof Error ? error.message : "Failed to save gym preferences");
     } finally {
       setPending(false);
     }

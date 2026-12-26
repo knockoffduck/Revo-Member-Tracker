@@ -3,7 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "../db";
 import { account, session, user, verification } from "../db/schema";
 
-export function baseAuthUrl() {
+function baseAuthUrl() {
   return (
     process.env.BETTER_AUTH_URL ||
     process.env.ORIGIN ||
@@ -11,7 +11,7 @@ export function baseAuthUrl() {
   );
 }
 
-export function trustedOrigins() {
+function trustedOrigins() {
   const raw = process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "";
   const origins = new Set(
     raw
@@ -56,9 +56,6 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
-    changeEmail: {
-      enabled: true,
-    },
   },
   user: {
     additionalFields: {

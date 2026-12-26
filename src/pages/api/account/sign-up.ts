@@ -1,20 +1,14 @@
 import type { APIRoute } from "astro";
 import { z } from "zod";
-import { auth, baseAuthUrl, isTrustedOrigin } from "../../../lib/auth";
+import { auth, isTrustedOrigin } from "../../../lib/auth";
 import { enforceRateLimit } from "../../../lib/security";
+import { strongPasswordSchema } from "../../../lib/server/validation";
 
 const DUMMY_DOMAIN = "@revo.local";
-const passwordSchema = z
-  .string()
-  .min(10, { message: "Password must be at least 10 characters long" })
-  .regex(/[a-z]/, { message: "Password must include a lowercase letter" })
-  .regex(/[A-Z]/, { message: "Password must include an uppercase letter" })
-  .regex(/\d/, { message: "Password must include a number" });
-
 const schema = z.object({
   name: z.string().trim().min(2).max(80),
   email: z.string().trim().min(3).max(255),
-  password: passwordSchema,
+  password: strongPasswordSchema,
 });
 
 export const POST: APIRoute = async ({ request }) => {
@@ -28,6 +22,13 @@ export const POST: APIRoute = async ({ request }) => {
       { success: false, message: (error as Error).message },
       { status: 429 },
     );
+  }
+  if (!request.headers.get("content-type")?.includes("application/json")) {
+    return Response.json({ success: false, message: "Invalid content type" }, { status: 415 });
+  }
+  const caller = request.headers.get("origin");
+  if (caller && !isTrustedOrigin(caller)) {
+    return Response.json({ success: false, message: "Invalid origin" }, { status: 403 });
   }
   let raw: unknown;
   try {
@@ -55,13 +56,6 @@ export const POST: APIRoute = async ({ request }) => {
   const target = new URL("/api/auth/sign-up/email", request.url);
   const headers = new Headers(request.headers);
   headers.set("Content-Type", "application/json");
-  const caller = request.headers.get("origin");
-  headers.set(
-    "Origin",
-    caller && isTrustedOrigin(caller)
-      ? caller
-      : new URL(baseAuthUrl()).origin,
-  );
   return auth.handler(
     new Request(target, {
       method: "POST",

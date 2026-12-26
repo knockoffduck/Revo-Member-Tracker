@@ -4,6 +4,7 @@ import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
 import { chartReadings, type ChartReading } from "../chart-readings";
 import { readCache } from "../read-cache";
+import { safeTimeZone } from "../timezone";
 import {
   findTrackerGymByName,
   getTrackerDayRows,
@@ -18,7 +19,8 @@ const DATE_FORMAT = "YYYY-MM-DD";
 const tableGymCache = readCache<TrackerGym | null>(512);
 const chartCache = readCache<ChartReading[]>(256);
 
-export function resolveGymDate(tz: string, date?: string) {
+export function resolveGymDate(timeZone: string, date?: string) {
+  const tz = safeTimeZone(timeZone);
   const today = dayjs().tz(tz).startOf("day");
   if (!date || !dayjs(date, DATE_FORMAT, true).isValid()) {
     return { selectedDay: today, today: today.format(DATE_FORMAT) };
@@ -45,39 +47,36 @@ export type GymMeta = {
 };
 
 export async function getGymMeta(name: string): Promise<GymMeta | null> {
-  try {
-    const gym = await tableGymCache(name, 5 * 60 * 1000, () =>
-      findTrackerGymByName(name),
-    );
-    if (!gym) return null;
-    return {
-      id: gym.id,
-      name: gym.name,
-      timezone: gym.timezone || "Australia/Perth",
-      address: gym.address,
-      postcode: gym.postcode,
-      state: gym.state,
-      areaSize: gym.area_size,
-      latitude: gym.latitude,
-      longitude: gym.longitude,
-      squatRacks: gym.Squat_Racks,
-    };
-  } catch (error) {
-    console.error("Error fetching gym metadata", error);
-    return null;
-  }
+  const gym = await tableGymCache(name, 5 * 60 * 1000, () =>
+    findTrackerGymByName(name),
+  );
+  if (!gym) return null;
+  return {
+    id: gym.id,
+    name: gym.name,
+    timezone: safeTimeZone(gym.timezone),
+    address: gym.address,
+    postcode: gym.postcode,
+    state: gym.state,
+    areaSize: gym.area_size,
+    latitude: gym.latitude,
+    longitude: gym.longitude,
+    squatRacks: gym.Squat_Racks,
+  };
 }
 
-async function dayRows(meta: GymMeta, date?: string, fields = "") {
-  const { selectedDay } = resolveGymDate(
-    meta.timezone || "Australia/Perth",
-    date,
-  );
+async function dayRows(
+  meta: GymMeta,
+  date?: string,
+  options: { percentage?: boolean; utc?: boolean } = {},
+) {
+  const timezone = safeTimeZone(meta.timezone);
+  const { selectedDay } = resolveGymDate(timezone, date);
   return getTrackerDayRows(
     meta.id,
     selectedDay.format(DATE_FORMAT),
-    meta.timezone || "Australia/Perth",
-    fields,
+    timezone,
+    options,
   );
 }
 
@@ -115,11 +114,11 @@ export async function getChartReadings(
 ) {
   const meta = gymMeta ?? (await getGymMeta(gymName));
   if (!meta?.id) return [];
-  const zone = meta.timezone || "Australia/Perth";
+  const zone = safeTimeZone(meta.timezone);
   const past = date < resolveGymDate(zone).today;
   const key = JSON.stringify([meta.id, date, zone, past ? "archive" : "today"]);
   return chartCache(key, past ? 300000 : 30000, async () => {
-    const rows = await dayRows(meta, date, "created,count");
+    const rows = await dayRows(meta, date, { percentage: false, utc: true });
     return chartReadings(
       rows.map((row) => ({
         created: String(row.created),
