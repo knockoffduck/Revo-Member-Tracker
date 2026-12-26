@@ -28,7 +28,7 @@ import {
   type OverviewPin,
   type OverviewView,
 } from "../lib/overview-map";
-import { getCrowdLevelMeta } from "./CrowdLevelBadge";
+import { getCrowdLevelMeta } from "./crowd-level";
 
 const CLUSTER_RADIUS = 74;
 const MIN_SCALE = leafletScale(OVERVIEW_MIN_ZOOM);

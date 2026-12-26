@@ -1,0 +1,31 @@
+export const getCrowdLevelMeta = (percentage: number) => {
+  // Light mode needs 700 on white (4.9:1 or better) and 800 on the tinted
+  // pill (5.8:1 or better); the 500/600 pair axe measured sat at 2.9:1.
+  // Dark mode keeps its 400s.
+  if (percentage < 30) {
+    return {
+      label: "Quiet",
+      textClasses: "text-green-700 dark:text-[hsl(var(--chart-2))]",
+      colorClasses:
+        "bg-green-500/15 text-green-800 dark:text-[hsl(var(--chart-2))]",
+      barClasses: "bg-emerald-500 dark:bg-[hsl(var(--chart-2))]",
+    };
+  }
+
+  if (percentage <= 70) {
+    return {
+      label: "Moderate",
+      textClasses: "text-yellow-700 dark:text-[hsl(var(--chart-3))]",
+      colorClasses:
+        "bg-yellow-500/15 text-yellow-800 dark:text-[hsl(var(--chart-3))]",
+      barClasses: "bg-amber-500",
+    };
+  }
+
+  return {
+    label: "Busy",
+    textClasses: "text-red-700 dark:text-[hsl(var(--chart-4))]",
+    colorClasses: "bg-red-500/15 text-red-800 dark:text-[hsl(var(--chart-4))]",
+    barClasses: "bg-red-500 dark:bg-[hsl(var(--chart-4))]",
+  };
+};

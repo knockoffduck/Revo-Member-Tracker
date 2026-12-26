@@ -1,7 +1,6 @@
 import { RefreshCw } from "lucide-solid";
 import { createSignal, onCleanup } from "solid-js";
 import { requestRefresh } from "./live";
-import { cn } from "../lib/utils";
 
 export default function RefreshButton(props: {
   class?: string;
@@ -34,14 +33,11 @@ export default function RefreshButton(props: {
         type="button"
         onClick={refresh}
         disabled={busy()}
-        class={cn(
-          "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-default disabled:opacity-80",
-          props.class,
-        )}
+        class={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-default disabled:opacity-80 ${props.class ?? ""}`}
         aria-label={busy() ? "Refreshing data" : "Refresh data"}
       >
         <RefreshCw
-          class={cn("h-3.5 w-3.5", busy() && "animate-spin")}
+          class={"h-3.5 w-3.5" + (busy() ? " animate-spin" : "")}
           aria-hidden="true"
         />
         <span>{text()}</span>

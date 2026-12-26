@@ -1,6 +1,6 @@
 import { TrendingDown, TrendingUp } from "lucide-solid";
 import { cn } from "@/lib/utils";
-import { getCrowdLevelMeta } from "./CrowdLevelBadge";
+import { getCrowdLevelMeta } from "./crowd-level";
 import type { BestTimeVerdict as Verdict } from "./best-time";
 import { formatWindowRange } from "./best-time";
 

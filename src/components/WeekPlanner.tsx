@@ -6,7 +6,7 @@ import {
   CardTitle,
 } from "./Card";
 import { cn } from "@/lib/utils";
-import { getCrowdLevelMeta } from "./CrowdLevelBadge";
+import { getCrowdLevelMeta } from "./crowd-level";
 import {
   dayBlocks,
   findTypicalWindow,

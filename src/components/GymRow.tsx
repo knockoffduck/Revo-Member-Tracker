@@ -1,5 +1,5 @@
 import type { Gym } from "../app/gyms/_types";
-import { getCrowdLevelMeta } from "./CrowdLevelBadge";
+import { getCrowdLevelMeta } from "./crowd-level";
 
 export default function GymRow(props: {
   gym: Gym;
