@@ -116,6 +116,29 @@ test("getCurrentUser loads normalized gym preferences for secure cookies", async
   });
 });
 
+test("current user lookup is reused for the same request headers", async () => {
+  let sessionCalls = 0;
+  getSessionImpl = async () => {
+    sessionCalls += 1;
+    return { user: { id: "u-cache", email: "cache@example.com", name: "Cache" } };
+  };
+  preferencesRows = [{ gymPreferences: ["Belmont"] }];
+  const headers = new Headers({
+    cookie: "better-auth.session_token=cache",
+  });
+
+  const [first, second] = await Promise.all([
+    getCurrentUser(headers),
+    getCurrentUser(headers),
+  ]);
+  expect(sessionCalls).toBe(1);
+  expect(first).toEqual(second);
+  expect(first?.gymPreferences).toEqual(["Belmont"]);
+
+  await getCurrentUser(new Headers({ cookie: "better-auth.session_token=other" }));
+  expect(sessionCalls).toBe(2);
+});
+
 test("auth and database errors keep existing handling", async () => {
   const headers = new Headers({ cookie: "better-auth.session_token=abc" });
 
