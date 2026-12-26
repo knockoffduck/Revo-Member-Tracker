@@ -152,10 +152,16 @@ try {
     await p.locator('nav[aria-label="Tracker"] a[href="/"]').first().click();
     await p.locator("astro-island:not([ssr]) .map-regions").waitFor();
     if (await p.locator("body[data-streets]").count()) {
+      await p.locator(".map-regions button").filter({ hasText: "WA" }).click();
+      await p.locator(".gym-pin, .gym-cluster").first().waitFor();
+      assert.equal(
+        await p.locator(".leaflet-container canvas.leaflet-tile-loaded").count(),
+        0,
+      );
       const tile = p.waitForResponse(
         (r) => r.url().endsWith(".pbf") && r.status() === 200,
       );
-      await p.locator(".map-regions button").filter({ hasText: "WA" }).click();
+      await p.getByRole("button", { name: "Show street map" }).click();
       await tile;
       await p
         .locator(".leaflet-container canvas.leaflet-tile-loaded")

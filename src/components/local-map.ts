@@ -56,5 +56,12 @@ export function localMap(map: L.Map) {
   }
   draw();
   map.on("moveend", draw);
-  map.attributionControl.addAttribution("Natural Earth · Approximate suburbs");
+  const attribution = "Natural Earth · Approximate suburbs";
+  map.attributionControl.addAttribution(attribution);
+  return () => {
+    map.off("moveend", draw);
+    map.removeLayer(labels);
+    map.removeLayer(land);
+    map.attributionControl.removeAttribution(attribution);
+  };
 }
