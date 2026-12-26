@@ -18,15 +18,17 @@ try {
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
     if (width === 1280) {
-      for (const font of ["dm-sans", "space-grotesk"]) {
-        const response = await p.request.get(
-          root + "/replay/" + font + ".woff2",
-        );
+      await p.goto(root + "/about");
+      await checkFonts(p);
+      const fontUrls = await p
+        .locator('link[rel="preload"][as="font"]')
+        .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+      assert.equal(fontUrls.length, 2);
+      for (const href of fontUrls) {
+        const response = await p.request.get(root + href);
         assert.equal(response.status(), 200);
         assert.match(response.headers()["cache-control"], /max-age=[1-9]\d+/);
       }
-      await p.goto(root + "/about");
-      await checkFonts(p);
     }
     await p.goto(root + "/gyms");
     await checkFonts(p);
@@ -192,12 +194,12 @@ try {
 }
 
 async function checkFonts(page) {
-  for (const font of ["dm-sans", "space-grotesk"]) {
-    const link = page.locator(
-      `link[rel="preload"][as="font"][crossorigin][href="/replay/${font}.woff2"]`,
-    );
-    assert.equal(await link.count(), 1);
-  }
+  const links = page.locator('link[rel="preload"][as="font"][crossorigin]');
+  assert.equal(await links.count(), 2);
+  const hrefs = await links.evaluateAll((items) =>
+    items.map((item) => item.getAttribute("href")),
+  );
+  assert.ok(hrefs.every((href) => href && href.startsWith("/_astro/")));
   await page.evaluate(() => document.fonts.ready);
   const loaded = await page.evaluate(() =>
     [...document.fonts]
