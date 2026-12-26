@@ -12,6 +12,7 @@ import { getCrowdLevelMeta } from "./CrowdLevelBadge";
 import { sortGyms } from "../lib/sortGyms";
 import { getPostcodeCoordinates } from "../lib/postcodeData";
 import type { DataFreshness } from "../lib/fetchData";
+import { applyDirectoryPoll, type CompactDirectoryPoll } from "../lib/live-poll";
 import {
   Search,
   ChevronDown,
@@ -159,8 +160,18 @@ export default function Directory(initial: {
   freshness: DataFreshness;
 }) {
   const [props, apply] = createStore({ ...initial });
-  refreshLive<Omit<typeof initial, "view">>("/live.json", (data) =>
-    apply(data),
+  let knownTimestamp = initial.data[0]?.created ?? "";
+  refreshLive<CompactDirectoryPoll>(
+    () =>
+      "/live.json?compact=1" +
+      (knownTimestamp ? "&since=" + encodeURIComponent(knownTimestamp) : ""),
+    (poll) => {
+      if (poll.changed) {
+        apply("data", (data) => applyDirectoryPoll(data, poll));
+        if (poll.timestamp) knownTimestamp = poll.timestamp;
+      }
+      apply({ now: poll.now, freshness: poll.freshness });
+    },
   );
 
   const { has: isFavorite, toggle: toggleFavorite } = favorites();

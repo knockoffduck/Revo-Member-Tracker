@@ -22,6 +22,25 @@ export const GET: APIRoute = async ({ url }) => {
       { headers: { "Cache-Control": "public,max-age=10" } },
     );
   }
+  if (url.searchParams.has("compact")) {
+    const since = url.searchParams.get("since");
+    if (since && since === s.timestamp) {
+      return Response.json(
+        { changed: false, now, freshness },
+        { headers: { "Cache-Control": "public,max-age=10" } },
+      );
+    }
+    return Response.json(
+      {
+        changed: true,
+        now,
+        freshness,
+        timestamp: s.timestamp,
+        data: data.map((gym) => [gym.gymId, gym.count, gym.percentage]),
+      },
+      { headers: { "Cache-Control": "public,max-age=10" } },
+    );
+  }
   if (url.searchParams.has("replay")) {
     const all = pins(s);
     if (!url.searchParams.has("current"))

@@ -109,3 +109,65 @@ test("changed trends or mismatched hash returns full trends", async () => {
   expect(changed.trends).toBeDefined();
   expect(changed.trendsHash).not.toBe(first.trendsHash);
 });
+
+test("directory poll omits static gym fields until the snapshot changes", async () => {
+  const { applyDirectoryPoll } = await import("../src/lib/live-poll.ts");
+  const fullRes = await GET({ url: new URL("http://test/live.json") });
+  const fullText = await fullRes.text();
+
+  const changedRes = await GET({
+    url: new URL("http://test/live.json?compact=1"),
+  });
+  const changedText = await changedRes.text();
+  const changed = JSON.parse(changedText);
+  expect(changed.changed).toBe(true);
+  expect(changed.timestamp).toBe(snapshotPayload.timestamp);
+  expect(changed.data).toEqual([["10245554", 5, 12]]);
+  expect(changedText).not.toContain("address");
+  expect(changedText.length).toBeLessThan(fullText.length);
+
+  const unchangedRes = await GET({
+    url: new URL(
+      "http://test/live.json?compact=1&since=" +
+        encodeURIComponent(snapshotPayload.timestamp),
+    ),
+  });
+  const unchangedText = await unchangedRes.text();
+  const unchanged = JSON.parse(unchangedText);
+  expect(unchanged.changed).toBe(false);
+  expect(unchanged.data).toBeUndefined();
+  expect(unchangedText.length).toBeLessThan(changedText.length);
+
+  const full = JSON.parse(fullText);
+  const merged = applyDirectoryPoll(full.data, changed);
+  expect(merged[0]).toMatchObject({
+    gymId: "10245554",
+    gymName: "Belmont",
+    address: "1 Test St",
+    count: 5,
+    percentage: 12,
+    created: snapshotPayload.timestamp,
+  });
+
+  snapshotPayload.records[0].count = 9;
+  snapshotPayload.records[0].percentage = 21;
+  snapshotPayload.timestamp = "2026-12-25 00:05:00.000Z";
+  clearDataCaches();
+  const newer = await (
+    await GET({
+      url: new URL(
+        "http://test/live.json?compact=1&since=" +
+          encodeURIComponent(changed.timestamp),
+      ),
+    })
+  ).json();
+  expect(newer.changed).toBe(true);
+  const next = applyDirectoryPoll(merged, newer);
+  expect(next[0].count).toBe(9);
+  expect(next[0].percentage).toBe(21);
+  expect(next[0].created).toBe("2026-12-25 00:05:00.000Z");
+  expect(next[0].address).toBe("1 Test St");
+  snapshotPayload.records[0].count = 5;
+  snapshotPayload.records[0].percentage = 12;
+  snapshotPayload.timestamp = "2026-12-25 00:00:00.000Z";
+});
