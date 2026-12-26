@@ -115,3 +115,13 @@ main :where(input,select,textarea):focus-visible { outline-color: hsl(var(--ring
 
 html.dark { color-scheme: dark; }
 [data-menu] summary::-webkit-details-marker { display: none; }
+
+/* Skip offscreen layout/paint for long directory lists. */
+.gym-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 88px;
+}
+.location-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}

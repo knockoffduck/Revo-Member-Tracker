@@ -6,12 +6,13 @@ export default function GymRow(props: {
   access?: { closed: boolean; label: string } | null;
   saved: boolean;
   toggle: (name: string) => void;
+  hidden?: boolean;
 }) {
   const { gym, toggle } = props;
   const { gymName: name, percentage: p } = gym;
   const crowd = p == null ? null : getCrowdLevelMeta(p);
   return (
-    <div class="flex items-center gap-2 px-1 hover:bg-muted/40 sm:gap-5 sm:px-5">
+    <div class={`gym-row ${props.hidden ? "hidden" : "flex"} items-center gap-2 px-1 hover:bg-muted/40 sm:gap-5 sm:px-5`}>
       <button
         class="grid size-11 shrink-0 place-items-center text-muted-foreground aria-pressed:text-red-500"
         aria-label={"Favourite " + name}
