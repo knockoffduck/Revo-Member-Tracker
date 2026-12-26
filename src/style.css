@@ -4,6 +4,19 @@
 @config "../tailwind.config.ts";
 @source "./";
 
+@font-face {
+  font-family: DM;
+  src: url("./assets/dm-sans.woff2");
+  font-weight: 400 800;
+  font-display: fallback;
+}
+@font-face {
+  font-family: Space;
+  src: url("./assets/space-grotesk.woff2");
+  font-weight: 300 700;
+  font-display: fallback;
+}
+
 body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }

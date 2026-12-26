@@ -1,4 +1,5 @@
 import "../styles/map.css";
+import "../styles/replay.css";
 import { createStore, reconcile } from "solid-js/store";
 import { refreshLive } from "./live";
 import {
