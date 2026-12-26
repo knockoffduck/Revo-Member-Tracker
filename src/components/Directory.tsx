@@ -1,6 +1,6 @@
 import { createStore } from "solid-js/store";
 import { refreshLive } from "./live";
-import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js";
+import { For, Show, Suspense, createMemo, createSignal, lazy, onMount, onCleanup } from "solid-js";
 import {
   SORT_OPTIONS,
   getSortLabel,
@@ -21,9 +21,11 @@ import {
 } from "lucide-solid";
 import { favorites } from "./favorites";
 import GymRow from "./GymRow";
-import { LocationCard } from "./LocationCard";
 import StaleDataBanner, { formatFreshnessAge } from "./StaleDataBanner";
 import RefreshButton from "./RefreshButton";
+const LocationCard = lazy(async () => ({
+  default: (await import("./LocationCard")).LocationCard,
+}));
 type SortDropdownProps = {
   label: string;
   sortKey: SortKey;
@@ -412,6 +414,8 @@ export default function Directory(initial: {
         <select
           class="h-11 appearance-none rounded-lg border border-muted-foreground bg-background pl-3 pr-8 text-sm text-foreground outline-none focus:ring-1 focus:ring-ring"
           value={columns()}
+          onPointerEnter={() => void import("./LocationCard")}
+          onFocus={() => void import("./LocationCard")}
           onChange={(e) =>
             setColumns(
               e.target.value === "auto" ? "auto" : Number(e.target.value),
@@ -544,22 +548,24 @@ export default function Directory(initial: {
         </div>
 
         <Show when={columns() === "auto"} fallback={
-          <div class={`grid ${gridClassMap[columns()]} gap-5 ${visibleCount() === 0 ? "hidden" : ""}`}>
-            <For each={sortedGyms()}>
-              {(gym) => (
-                <LocationCard
-                  gym={gym}
-                  now={props.now}
-                  access={access().get(gym.id)}
-                  className="max-w-none"
-                  isFavorite={isFavorite(gym.gymName)}
-                  onToggleFavorite={toggleFavorite}
-                  stale={props.freshness?.stale ?? false}
-                  hidden={!visibleIds().has(gym.id)}
-                />
-              )}
-            </For>
-          </div>
+          <Suspense fallback={<div class="min-h-64 rounded-2xl border bg-card" aria-hidden="true" />}>
+            <div class={`grid ${gridClassMap[columns()]} gap-5 ${visibleCount() === 0 ? "hidden" : ""}`}>
+              <For each={sortedGyms()}>
+                {(gym) => (
+                  <LocationCard
+                    gym={gym}
+                    now={props.now}
+                    access={access().get(gym.id)}
+                    className="max-w-none"
+                    isFavorite={isFavorite(gym.gymName)}
+                    onToggleFavorite={toggleFavorite}
+                    stale={props.freshness?.stale ?? false}
+                    hidden={!visibleIds().has(gym.id)}
+                  />
+                )}
+              </For>
+            </div>
+          </Suspense>
         }>
           <div class={`divide-y rounded-2xl border bg-card ${visibleCount() === 0 ? "hidden" : ""}`}>
             <For each={sortedGyms()}>
