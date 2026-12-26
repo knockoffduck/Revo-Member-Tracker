@@ -26,6 +26,10 @@ import {
 } from "solid-js";
 import NationalMap from "./NationalMap";
 import { mainCluster, type ReplayPin } from "../lib/replay-map";
+import {
+  expandReplayPins,
+  type CompactReplayPin,
+} from "../lib/replay-props";
 import { getCrowdLevelMeta } from "./crowd-level";
 import { favorites } from "./favorites";
 const StateOverview = lazy(() => import("./StateOverview"));
@@ -36,10 +40,13 @@ const level = (p?: number | null) =>
 const hourLabel = (n: number) => (n % 12 || 12) + (n < 12 ? "am" : "pm");
 
 export default function Replay(initial: {
-  all: ReplayPin[];
+  all: CompactReplayPin[];
   freshness: DataFreshness;
 }) {
-  const [live, apply] = createStore({ ...initial });
+  const [live, apply] = createStore({
+    all: expandReplayPins(initial.all),
+    freshness: initial.freshness,
+  });
   let loadingFull = false;
   async function reloadFull() {
     if (loadingFull) return;
@@ -50,7 +57,8 @@ export default function Replay(initial: {
         signal: AbortSignal.timeout(8000),
       });
       if (!response.ok) return;
-      const full: typeof initial = await response.json();
+      const full: { all: ReplayPin[]; freshness: DataFreshness } =
+        await response.json();
       if (full.all.length) apply(reconcile(full));
     } catch {
       // Keep the compact readings already on screen.

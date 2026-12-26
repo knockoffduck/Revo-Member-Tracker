@@ -4,8 +4,9 @@ import RefreshButton from "../components/RefreshButton";
 import Replay from "../components/Replay";
 
 import { snapshot, pins } from "../lib/data";
+import { compactReplayPins } from "../lib/replay-props";
 const s = await snapshot().catch(() => null);
-const all = s ? pins(s) : [];
+const all = s ? compactReplayPins(pins(s)) : [];
 if (!all.length) Astro.response.status = 503;
 ---
 
