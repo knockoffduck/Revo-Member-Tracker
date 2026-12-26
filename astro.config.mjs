@@ -94,7 +94,7 @@ function compressedStaticAssets() {
           await writeFile(
             file + ".br",
             brotliCompressSync(raw, {
-              params: { [constants.BROTLI_PARAM_QUALITY]: 4 },
+              params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
             }),
           );
           await writeFile(file + ".gz", gzipSync(raw, { level: 6 }));
