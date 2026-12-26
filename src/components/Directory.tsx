@@ -226,10 +226,11 @@ export default function Directory(initial: {
     if (
       changes.favoritesOnly !== undefined &&
       changes.favoritesOnly !== previous.favoritesOnly
-    )
-      location.replace(
-        "/gyms?view=" + (changes.favoritesOnly ? "saved" : "all"),
-      );
+    ) {
+      const url = new URL(location.href);
+      url.searchParams.set("view", changes.favoritesOnly ? "saved" : "all");
+      history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
   }
   const resetSettings = () => updateSettings(defaults);
   const handleToggleQuiet = () =>
