@@ -1,3 +1,4 @@
+import "../styles/gym-row.css";
 import { createStore } from "solid-js/store";
 import { refreshLive } from "./live";
 import { For, Show, Suspense, createMemo, createSignal, lazy, onMount, onCleanup } from "solid-js";
