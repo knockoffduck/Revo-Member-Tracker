@@ -415,14 +415,14 @@ test("cacheable route and request policy covers public pages only", () => {
   ).toBe(false);
 });
 
-test("default bounds cap entries at 64 and bodies at 384 KiB", async () => {
+test("default bounds cap entries at 96 and bodies at 384 KiB", async () => {
   const clock = fakeClock();
   const cache = createPageCache({ ttlMs: 60_000, now: clock.now });
   const load = async () => html("<p>x</p>");
-  for (let i = 0; i < 64; i++) await cache.get(`/k${i}`, load);
-  expect(cache.size).toBe(64);
-  await cache.get("/k64", load);
-  expect(cache.size).toBe(64);
+  for (let i = 0; i < 96; i++) await cache.get(`/k${i}`, load);
+  expect(cache.size).toBe(96);
+  await cache.get("/k96", load);
+  expect(cache.size).toBe(96);
   let reloaded = 0;
   await cache.get("/k0", async () => {
     reloaded += 1;
