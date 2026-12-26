@@ -107,6 +107,7 @@ function compressedStaticAssets() {
 
 export default defineConfig({
   output: "server",
+  prefetch: { defaultStrategy: "hover" },
   build: { inlineStylesheets: "always", assets: "assets" },
   adapter: node({ mode: "standalone" }),
   integrations: [solidRenderer(), compressedStaticAssets()],

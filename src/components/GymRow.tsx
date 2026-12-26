@@ -36,6 +36,7 @@ export default function GymRow(props: {
       </button>
       <a
         href={"/gyms/" + encodeURIComponent(name)}
+        data-astro-prefetch="hover"
         class="flex min-w-0 flex-1 items-center gap-3 py-5 sm:gap-8"
       >
         <div class="min-w-0 flex-1">

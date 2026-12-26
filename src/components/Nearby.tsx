@@ -21,6 +21,7 @@ export default function Nearby({ nearbyGyms }: { nearbyGyms: NearbyGym[] }) {
           {nearbyGyms.map((gym: NearbyGym) => (
             <a
               href={`/gyms/${encodeURIComponent(gym.gymName)}`}
+              data-astro-prefetch="hover"
               class="flex items-center justify-between p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
             >
               <div class="flex flex-col gap-1">
