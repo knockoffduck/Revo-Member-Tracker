@@ -10,13 +10,13 @@ export default function Nearby({ nearbyGyms }: { nearbyGyms: NearbyGym[] }) {
 
   return (
     <Card class="mt-4">
-      <CardHeader class="pb-3">
+      <CardHeader class="px-6 pt-6 pb-3">
         <CardTitle class="text-lg flex items-center gap-2">
           <MapPin class="h-5 w-5 text-muted-foreground" />
           Less Crowded Nearby
         </CardTitle>
       </CardHeader>
-      <CardContent class="pt-0">
+      <CardContent class="px-6 pb-6 pt-0">
         <div class="space-y-3">
           {nearbyGyms.map((gym: NearbyGym) => (
             <a
