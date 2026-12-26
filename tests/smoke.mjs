@@ -33,7 +33,7 @@ try {
     await p.goto(root + "/gyms");
     await checkFonts(p);
     await p.waitForTimeout(400);
-    await p.getByPlaceholder("Find a gym").fill("Belmont");
+    await p.getByPlaceholder("Find a gym").fill("Belmont Avenue");
     await p.waitForFunction(() =>
       [...document.querySelectorAll("h2")].some((h) =>
         h.textContent?.includes("Belmont"),
@@ -50,10 +50,20 @@ try {
       await layout.selectOption("2");
       const live = await (await p.request.get(root + "/live.json")).json();
       const gym = live.data.find((g) => g.gymName === "Belmont");
-      gym.count = 987;
-      await p.route("**/live.json", (route) => route.fulfill({ json: live }), {
-        times: 1,
-      });
+      await p.route(
+        "**/live.json?compact=1*",
+        (route) =>
+          route.fulfill({
+            json: {
+              changed: true,
+              now: live.now,
+              freshness: live.freshness,
+              timestamp: gym.created,
+              data: [[gym.gymId, 987, gym.percentage]],
+            },
+          }),
+        { times: 1 },
+      );
       await p.getByRole("button", { name: "Refresh data" }).click();
       await p.getByText("987 members", { exact: false }).first().waitFor();
       assert.equal(await layout.inputValue(), "2");
@@ -127,7 +137,9 @@ try {
       tomorrow.today = new Intl.DateTimeFormat("sv-SE", {
         timeZone: gym.timezone,
       }).format(tomorrow.now);
-      await p.route(url, (route) => route.fulfill({ json: tomorrow }));
+      await p.route("**/live.json?gym=*", (route) =>
+        route.fulfill({ json: tomorrow }),
+      );
       await p.evaluate(() =>
         document.dispatchEvent(new Event("visibilitychange")),
       );
