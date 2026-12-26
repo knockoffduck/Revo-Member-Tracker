@@ -211,7 +211,7 @@ async function checkFonts(page) {
   const hrefs = await links.evaluateAll((items) =>
     items.map((item) => item.getAttribute("href")),
   );
-  assert.ok(hrefs.every((href) => href && href.startsWith("/_astro/")));
+  assert.ok(hrefs.every((href) => href && href.startsWith("/assets/")));
   await page.evaluate(() => document.fonts.ready);
   const loaded = await page.evaluate(() =>
     [...document.fonts]

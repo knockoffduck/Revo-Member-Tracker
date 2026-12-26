@@ -320,7 +320,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const pathname = url.pathname;
   if (
-    pathname.startsWith("/_astro/") ||
+    pathname.startsWith("/assets/") ||
     pathname.startsWith("/@") ||
     pathname.startsWith("/src/") ||
     pathname.startsWith("/favicon") ||

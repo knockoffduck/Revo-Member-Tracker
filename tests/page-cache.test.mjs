@@ -376,7 +376,7 @@ test("cacheable route and request policy covers public pages only", () => {
     "/gyms/",
     "/gyms/Belmont/extra",
     "/gyms/Belmont/",
-    "/_astro/app.js",
+    "/assets/app.js",
     "/favicon.ico",
     "/does-not-exist",
   ]) {
