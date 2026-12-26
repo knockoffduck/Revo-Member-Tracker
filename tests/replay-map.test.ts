@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { location, mainCluster } from "../src/lib/replay-map";
+import { location } from "../src/lib/replay-location";
+import { mainCluster } from "../src/lib/replay-map";
 import coords from "../src/lib/club-coordinates.json";
 
 test("use official locations when database coordinates are missing or duplicated", () => {
