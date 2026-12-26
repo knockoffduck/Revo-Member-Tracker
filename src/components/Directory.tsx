@@ -4,13 +4,13 @@ import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-j
 import {
   SORT_OPTIONS,
   getSortLabel,
-  type Gym,
   type SortKey,
 } from "../app/gyms/_types";
 import { gymAccess } from "../lib/gym-hours";
 import { getCrowdLevelMeta } from "./crowd-level";
 import { sortGyms } from "../lib/sortGyms";
 import type { DataFreshness } from "../lib/fetchData";
+import { expandGyms, type CompactGym } from "../lib/gym-props";
 import { applyDirectoryPoll, type CompactDirectoryPoll } from "../lib/live-poll";
 import {
   Search,
@@ -153,13 +153,17 @@ const defaults: Settings = {
 };
 const key = "revo.gymList.v1";
 export default function Directory(initial: {
-  data: Gym[];
+  data: CompactGym[];
   view: string | null;
   now: number;
   freshness: DataFreshness;
 }) {
-  const [props, apply] = createStore({ ...initial });
-  let knownTimestamp = initial.data[0]?.created ?? "";
+  const initialData = expandGyms(initial.data);
+  const [props, apply] = createStore({
+    ...initial,
+    data: initialData,
+  });
+  let knownTimestamp = initialData[0]?.created ?? "";
   refreshLive<CompactDirectoryPoll>(
     () =>
       "/live.json?compact=1" +
