@@ -1,6 +1,6 @@
 import { createStore } from "solid-js/store";
 import { refreshLive } from "./live";
-import { createMemo, createSignal, onMount, onCleanup } from "solid-js";
+import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js";
 import {
   SORT_OPTIONS,
   getSortLabel,
@@ -198,22 +198,40 @@ export default function Directory(initial: {
       settings().showClosed,
       isShowingFavorites(),
     ].filter(Boolean).length;
-  const processedGyms = createMemo(() => {
+  const sortedGyms = createMemo(() => {
     const s = settings();
-    const gyms = props.data.filter((g) => {
+    const sort = { key: s.sortKey, direction: s.sortDirection };
+    if (s.sortKey !== "areaSize" && s.sortKey !== "rackAmount")
+      return sortGyms(props.data, sort);
+    const eligible = props.data.filter((g) =>
+      s.sortKey === "areaSize" ? g.areaSize >= 1 : g.squatRacks >= 1,
+    );
+    const missing = props.data.filter((g) =>
+      s.sortKey === "areaSize" ? g.areaSize < 1 : g.squatRacks < 1,
+    );
+    return [...sortGyms(eligible, sort), ...missing];
+  });
+  const visibleIds = createMemo(() => {
+    const s = settings();
+    const query = s.query.toLowerCase();
+    const ids = new Set<string>();
+    for (const g of props.data) {
+      if (s.sortKey === "areaSize" && g.areaSize < 1) continue;
+      if (s.sortKey === "rackAmount" && g.squatRacks < 1) continue;
       if ((!s.showClosed || s.quietOnly) && access().get(g.id)?.closed)
-        return false;
+        continue;
       if (
         s.quietOnly &&
-        (g.percentage == null || getCrowdLevelMeta(g.percentage).label !== "Quiet")
+        (g.percentage == null ||
+          getCrowdLevelMeta(g.percentage).label !== "Quiet")
       )
-        return false;
+        continue;
       if (s.selectedState !== "All States" && s.selectedState !== g.state)
-        return false;
-      if (isShowingFavorites() && !isFavorite(g.gymName)) return false;
-      return (
-        !s.query ||
-        [
+        continue;
+      if (isShowingFavorites() && !isFavorite(g.gymName)) continue;
+      if (
+        query &&
+        ![
           g.gymName,
           g.address,
           g.state,
@@ -222,11 +240,14 @@ export default function Directory(initial: {
         ]
           .join(" ")
           .toLowerCase()
-          .includes(s.query.toLowerCase())
-      );
-    });
-    return sortGyms(gyms, { key: s.sortKey, direction: s.sortDirection });
+          .includes(query)
+      )
+        continue;
+      ids.add(g.id);
+    }
+    return ids;
   });
+  const visibleCount = () => visibleIds().size;
   function updateSettings(changes: Partial<Settings>) {
     const previous = settings();
     const next = { ...previous, ...changes };
@@ -422,13 +443,13 @@ export default function Directory(initial: {
               {isShowingFavorites() ? "Favourites" : "All gyms"}
             </h1>
             <p class="mt-1 text-sm text-muted-foreground">
-              {processedGyms().length === props.data.length
+              {visibleCount() === props.data.length
                 ? `${props.data.length} Revo locations, ${
                     props.freshness?.stale
                       ? `last updated ${formatFreshnessAge(props.freshness.ageMinutes)}`
                       : "live"
                   }`
-                : `${processedGyms().length} of ${props.data.length} locations`}
+                : `${visibleCount()} of ${props.data.length} locations`}
             </p>
           </div>
           <RefreshButton class="h-11" />
@@ -520,23 +541,10 @@ export default function Directory(initial: {
           </div>
         </div>
 
-        {processedGyms().length > 0 ? (
-          <div
-            class={
-              columns() === "auto"
-                ? "divide-y rounded-2xl border bg-card"
-                : `grid ${gridClassMap[columns()]} gap-5`
-            }
-          >
-            {processedGyms().map((gym) =>
-              columns() === "auto" ? (
-                <GymRow
-                  access={access().get(gym.id)}
-                  gym={gym}
-                  saved={isFavorite(gym.gymName)}
-                  toggle={toggleFavorite}
-                />
-              ) : (
+        <Show when={columns() === "auto"} fallback={
+          <div class={`grid ${gridClassMap[columns()]} gap-5 ${visibleCount() === 0 ? "hidden" : ""}`}>
+            <For each={sortedGyms()}>
+              {(gym) => (
                 <LocationCard
                   gym={gym}
                   now={props.now}
@@ -545,11 +553,27 @@ export default function Directory(initial: {
                   isFavorite={isFavorite(gym.gymName)}
                   onToggleFavorite={toggleFavorite}
                   stale={props.freshness?.stale ?? false}
+                  hidden={!visibleIds().has(gym.id)}
                 />
-              ),
-            )}
+              )}
+            </For>
           </div>
-        ) : (
+        }>
+          <div class={`divide-y rounded-2xl border bg-card ${visibleCount() === 0 ? "hidden" : ""}`}>
+            <For each={sortedGyms()}>
+              {(gym) => (
+                <GymRow
+                  access={access().get(gym.id)}
+                  gym={gym}
+                  saved={isFavorite(gym.gymName)}
+                  toggle={toggleFavorite}
+                  hidden={!visibleIds().has(gym.id)}
+                />
+              )}
+            </For>
+          </div>
+        </Show>
+        <Show when={visibleCount() === 0}>
           <div class="flex flex-col items-center justify-center p-12 text-center text-muted-foreground">
             <Search size={40} class="mb-4 opacity-30" aria-hidden="true" />
             <p class="text-lg font-medium text-foreground">No gyms found</p>
@@ -568,7 +592,7 @@ export default function Directory(initial: {
               </button>
             )}
           </div>
-        )}
+        </Show>
       </div>
     </div>
   );

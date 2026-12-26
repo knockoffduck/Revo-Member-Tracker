@@ -14,6 +14,7 @@ interface LocationCardProps {
   onToggleFavorite?: (gymName: string) => void;
   /** True when the newest reading is old: stop saying "now". */
   stale?: boolean;
+  hidden?: boolean;
 }
 
 const parseUtcDateString = (dateString: string): Date => {
@@ -63,7 +64,7 @@ export const LocationCard = (props: LocationCardProps) => {
       : 0;
 
   return (
-    <div class={`relative min-w-0 w-full group ${props.className || ""}`}>
+    <div class={`location-card relative min-w-0 w-full group ${props.hidden ? "hidden" : ""} ${props.className || ""}`}>
       <div class="flex h-full flex-col bg-card border border-border rounded-xl transition-colors hover:border-muted-foreground/40">
         <a
           href={`/gyms/${encodeURIComponent(gym().gymName)}`}

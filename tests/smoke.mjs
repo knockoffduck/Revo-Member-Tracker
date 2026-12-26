@@ -35,15 +35,17 @@ try {
     await p.waitForTimeout(400);
     await p.getByPlaceholder("Find a gym").fill("Belmont Avenue");
     await p.waitForFunction(() =>
-      [...document.querySelectorAll("h2")].some((h) =>
-        h.textContent?.includes("Belmont"),
+      [...document.querySelectorAll("h2")].some(
+        (h) => h.offsetParent !== null && h.textContent?.includes("Belmont"),
       ),
     );
-    await p.waitForFunction(
-      () =>
-        [...document.querySelectorAll("h2")].every(
-          (h) => !h.textContent || h.textContent.includes("Belmont"),
-        ),
+    await p.waitForFunction(() =>
+      [...document.querySelectorAll("h2")].every(
+        (h) =>
+          h.offsetParent === null ||
+          !h.textContent ||
+          h.textContent.includes("Belmont"),
+      ),
     );
     if (width === 1280) {
       const layout = p.getByLabel("Column layout");
