@@ -47,6 +47,7 @@ function solidRenderer() {
 
 export default defineConfig({
   output: "server",
+  build: { inlineStylesheets: "always" },
   adapter: node({ mode: "standalone" }),
   integrations: [solidRenderer()],
   devToolbar: { enabled: false },
