@@ -253,6 +253,13 @@ export default function Directory(initial: {
     return ids;
   });
   const visibleCount = () => visibleIds().size;
+  // The Favourites view starts from local/account preferences, so render only
+  // matching rows instead of SSR-ing and hydrating the full directory first.
+  const renderedGyms = createMemo(() =>
+    isShowingFavorites()
+      ? sortedGyms().filter((gym) => visibleIds().has(gym.id))
+      : sortedGyms(),
+  );
   function updateSettings(changes: Partial<Settings>) {
     const previous = settings();
     const next = { ...previous, ...changes };
@@ -551,7 +558,7 @@ export default function Directory(initial: {
         <Show when={columns() === "auto"} fallback={
           <Suspense fallback={<div class="min-h-64 rounded-2xl border bg-card" aria-hidden="true" />}>
             <div class={`grid ${gridClassMap[columns()]} gap-5 ${visibleCount() === 0 ? "hidden" : ""}`}>
-              <For each={sortedGyms()}>
+              <For each={renderedGyms()}>
                 {(gym) => (
                   <LocationCard
                     gym={gym}
@@ -569,7 +576,7 @@ export default function Directory(initial: {
           </Suspense>
         }>
           <div class={`divide-y rounded-2xl border bg-card ${visibleCount() === 0 ? "hidden" : ""}`}>
-            <For each={sortedGyms()}>
+            <For each={renderedGyms()}>
               {(gym) => (
                 <GymRow
                   access={access().get(gym.id)}
