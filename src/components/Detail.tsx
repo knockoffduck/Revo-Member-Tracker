@@ -1,7 +1,7 @@
 import { createMemo, createSignal, Show } from "solid-js";
 import { ChevronLeft, ChevronRight } from "lucide-solid";
-import dayjs from "dayjs";
 import type { Gym } from "../app/gyms/_types";
+import { addDays, dateOnlyDayOfWeek, formatDateOnly } from "../lib/date-only";
 import type { ChartReading, GymTrend, DataFreshness } from "../lib/fetchData";
 import {
   expandGymTrends,
@@ -40,18 +40,17 @@ export default function Detail(initial: Props) {
   >({ date: p.today, rows: p.rows });
   const [failed, setFailed] = createSignal(false);
   const saved = new Map<string, { expires: number; rows: ChartReading[] }>();
-  const day = () => dayjs(date());
-  const shift = (delta: number) => day().add(delta, "day").format("YYYY-MM-DD");
-  const last = () => dayjs(p.today).add(6, "day").format("YYYY-MM-DD");
+  const shift = (delta: number) => addDays(date(), delta);
+  const last = () => addDays(p.today, 6);
   const week = createMemo(() => {
     const { today, gym, trends } = p;
     const upcoming = Array.from({ length: 7 }, (_, i) => {
-      const d = dayjs(today).add(i, "day");
+      const date = addDays(today, i);
       return {
-        dow: d.day(),
-        date: d.format("YYYY-MM-DD"),
-        dayLabel: d.format("ddd"),
-        dateLabel: d.format("MMM D"),
+        dow: dateOnlyDayOfWeek(date),
+        date,
+        dayLabel: formatDateOnly(date, "weekdayShort"),
+        dateLabel: formatDateOnly(date, "monthDay"),
       };
     });
     return buildWeekOutlook({
@@ -180,17 +179,21 @@ export default function Detail(initial: Props) {
             }}
             onClick={() => select(shift(-1))}
             aria-label={
-              "View " + day().subtract(1, "day").format("D MMMM YYYY")
+              "View " + formatDateOnly(addDays(date(), -1), "dayMonthYear")
             }
           >
             <ChevronLeft size={16} />
           </button>
           <div class="min-w-0 text-center">
             <p class="text-sm font-semibold">
-              {date() === p.today ? "Today" : day().format("ddd, D MMM YYYY")}
+              {date() === p.today
+                ? "Today"
+                : formatDateOnly(date(), "weekdayDate")}
             </p>
             <p class="text-xs text-muted-foreground">
-              {date() === p.today ? day().format("D MMM YYYY, ") : ""}
+              {date() === p.today
+                ? formatDateOnly(date(), "dayMonthYear") + ", "
+                : ""}
               {p.gym.timezone.split("/").pop()?.replaceAll("_", " ")} time
             </p>
           </div>
@@ -212,7 +215,9 @@ export default function Detail(initial: Props) {
                   warm(shift(1));
               }}
               onClick={() => select(shift(1))}
-              aria-label={"View " + day().add(1, "day").format("D MMMM YYYY")}
+              aria-label={
+                "View " + formatDateOnly(addDays(date(), 1), "dayMonthYear")
+              }
             >
               <ChevronRight size={16} />
             </button>
