@@ -67,15 +67,29 @@ export default function Replay(initial: {
       loadingFull = false;
     }
   }
-  refreshLive<CompactReplayPayload>("/live.json?replay&current=1", (data) => {
-    if (!data.all.length) throw Error("No readings");
-    const merged = mergeReplayPins(live.all, data);
-    if (!merged) {
-      void reloadFull();
-      return;
-    }
-    apply(reconcile({ all: merged, freshness: data.freshness }));
-  });
+  type ReplayPoll =
+    | CompactReplayPayload
+    | { changed: false; freshness: DataFreshness };
+  refreshLive<ReplayPoll>(
+    () =>
+      "/live.json?replay&current=1" +
+      (live.freshness.updatedAt
+        ? "&since=" + encodeURIComponent(live.freshness.updatedAt)
+        : ""),
+    (data) => {
+      if (!("all" in data)) {
+        apply({ freshness: data.freshness });
+        return;
+      }
+      if (!data.all.length) throw Error("No readings");
+      const merged = mergeReplayPins(live.all, data);
+      if (!merged) {
+        void reloadFull();
+        return;
+      }
+      apply(reconcile({ all: merged, freshness: data.freshness }));
+    },
+  );
   const all = () => live.all;
   const { has: isFavorite, toggle: toggleFavorite, names } = favorites();
   const regions = createMemo(() =>

@@ -52,12 +52,20 @@ export const GET: APIRoute = async ({ url }) => {
     );
   }
   if (url.searchParams.has("replay")) {
-    const all = pins(s);
-    if (!url.searchParams.has("current"))
+    if (!url.searchParams.has("current")) {
+      const all = pins(s);
       return Response.json(
         { all, freshness },
         { headers: { "Cache-Control": "public,max-age=10" } },
       );
+    }
+    if (url.searchParams.get("since") === s.timestamp) {
+      return Response.json(
+        { changed: false, now, freshness },
+        { headers: { "Cache-Control": "public,max-age=10" } },
+      );
+    }
+    const all = pins(s);
     const clocks: { time: string; date: string; zone: string }[] = [];
     const clockIndex = new Map<string, number>();
     const compact = all.map((pin) => {
