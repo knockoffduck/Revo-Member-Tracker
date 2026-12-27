@@ -1,6 +1,6 @@
 // Cache static assets and stale-while-revalidate anonymous public pages.
 // Signed-in navigations bypass the page cache; see Page.astro auth handling.
-const VERSION = "v11";
+const VERSION = "v12";
 const STATIC_CACHE = `revo-static-${VERSION}`;
 const PAGE_CACHE = `revo-pages-${VERSION}`;
 
@@ -86,6 +86,21 @@ function isCacheablePage(pathname) {
   return PAGE_PATHS.has(pathname) || /^\/gyms\/[^/]+$/.test(pathname);
 }
 
+// The primary Gyms and Favourites links add ?view=all / ?view=saved.
+// Only those exact query shapes are public page variants; search and form
+// query strings stay uncached.
+function isCacheableNavigation(url) {
+  if (url.search === "") return isCacheablePage(url.pathname);
+  if (url.pathname !== "/gyms") return false;
+  const keys = [...url.searchParams.keys()];
+  return (
+    keys.length === 1 &&
+    keys[0] === "view" &&
+    (url.searchParams.get("view") === "all" ||
+      url.searchParams.get("view") === "saved")
+  );
+}
+
 function isCacheableHtml(res) {
   if (!isCacheable(res)) return false;
   const type = (res.headers.get("content-type") || "").toLowerCase();
@@ -100,8 +115,7 @@ function isCacheableHtml(res) {
 // immediately while a background fetch refreshes the entry for the next visit.
 async function navigation(event, request) {
   const url = new URL(request.url);
-  const canCache =
-    !signedIn && url.search === "" && isCacheablePage(url.pathname);
+  const canCache = !signedIn && isCacheableNavigation(url);
   const cache = canCache ? await caches.open(PAGE_CACHE) : null;
   const cached = cache ? await cache.match(request) : undefined;
 
@@ -135,13 +149,18 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Public Gyms/Favourites views are cacheable; other search and form
+  // query strings must never replace the default page.
+  const cacheableGymsView =
+    url.pathname === "/gyms" && isCacheableNavigation(url);
   // Never intercept dynamic/auth traffic or raster map tiles that may change.
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/auth/") ||
     url.pathname.startsWith("/tiles/") ||
-    // Search results and form outcomes must never replace the default page.
-    ((url.pathname === "/gyms" || url.pathname === "/support") && url.search !== "")
+    ((url.pathname === "/gyms" || url.pathname === "/support") &&
+      url.search !== "" &&
+      !cacheableGymsView)
   ) {
     return;
   }
