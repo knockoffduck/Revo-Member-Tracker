@@ -1,6 +1,6 @@
 ---
 import Page from "../layouts/Page.astro";
-import SupportForm from "../components/SupportForm";
+import SupportForm from "../components/SupportForm.astro";
 import { ArrowUpRight, Mail, MessageSquare, ShieldAlert } from "lucide-solid";
 const params = Astro.url.searchParams;
 const initialStatus =
@@ -58,7 +58,7 @@ const SUPPORT_EMAIL = "support@revotracker.dvcklab.com";
 
         <div class="relative rounded-3xl border border-border/50 bg-card/40 p-1 shadow-xl backdrop-blur-xl">
           <div class="absolute inset-0 -z-10 rounded-3xl bg-gradient-to-br from-white/5 to-white/0 dark:from-white/5 dark:to-transparent" />
-          <SupportForm client:load initialStatus={initialStatus} />
+          <SupportForm initialStatus={initialStatus} />
         </div>
       </div>
     </div>
