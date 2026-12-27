@@ -116,7 +116,7 @@ export default function Detail(initial: Props) {
     if (existing) return existing;
     const task = fetch(
       "/history/" + encodeURIComponent(p.gym.gymId) + "/" + d,
-      { cache: "no-store", signal: AbortSignal.timeout(8000) },
+      { signal: AbortSignal.timeout(8000) },
     )
       .then(async (response) => {
         if (!response.ok) throw Error("Could not load history");
@@ -172,6 +172,7 @@ export default function Detail(initial: Props) {
         <div class="flex items-center justify-between gap-2 md:gap-4">
           <button
             class={arrow}
+            onPointerEnter={() => warm(shift(-1))}
             onPointerDown={() => warm(shift(-1))}
             onFocus={(event) => {
               if (event.currentTarget.matches(":focus-visible"))
@@ -209,6 +210,7 @@ export default function Detail(initial: Props) {
             <button
               class={arrow}
               disabled={date() >= last()}
+              onPointerEnter={() => warm(shift(1))}
               onPointerDown={() => warm(shift(1))}
               onFocus={(event) => {
                 if (event.currentTarget.matches(":focus-visible"))
