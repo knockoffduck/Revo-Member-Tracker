@@ -3,7 +3,8 @@ import type { ReplayPin } from "./replay-map";
 /**
  * Wire format for the Replay island's initial props. Positional arrays and a
  * flat count/percentage series cut the serialized island payload roughly in
- * half without changing any values the client renders.
+ * half. Display percentages are rounded to two decimals, while values near
+ * the crowd-level boundaries stay exact so classification never flips.
  */
 export type CompactReplayPin = [
   lat: number,
@@ -18,6 +19,15 @@ export type CompactReplayPin = [
   series: (number | null)[],
 ];
 
+function compactPercentage(value: number | null): number | null {
+  if (value == null) return null;
+  // Preserve values close to the quiet/moderate/busy thresholds so display
+  // rounding can never change a gym's crowd level.
+  if (Math.abs(value - 30) < 0.01 || Math.abs(value - 70) < 0.01)
+    return value;
+  return Math.round(value * 100) / 100;
+}
+
 export function compactReplayPins(pins: ReplayPin[]): CompactReplayPin[] {
   return pins.map((pin) => {
     const series: (number | null)[] = [];
@@ -25,7 +35,7 @@ export function compactReplayPins(pins: ReplayPin[]): CompactReplayPin[] {
       if (slot === null) {
         series.push(null, null);
       } else {
-        series.push(slot.count, slot.percentage);
+        series.push(slot.count, compactPercentage(slot.percentage));
       }
     }
     return [
