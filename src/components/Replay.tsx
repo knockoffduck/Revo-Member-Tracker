@@ -23,6 +23,7 @@ import {
   lazy,
   on,
   onMount,
+  onCleanup,
   Suspense,
 } from "solid-js";
 import NationalMap from "./NationalMap";
@@ -108,6 +109,31 @@ export default function Replay(initial: {
   onMount(() => {
     const first = all().find((g) => names().includes(g.name));
     if (first) setId(first.id);
+  });
+  onMount(() => {
+    const connection = (
+      navigator as Navigator & { connection?: { saveData?: boolean } }
+    ).connection;
+    if (connection?.saveData) return;
+    let idle: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const warm = () => {
+      void import("./StateOverview").catch(() => {});
+    };
+    const schedule = () => {
+      if (typeof requestIdleCallback === "function") {
+        idle = requestIdleCallback(warm, { timeout: 1000 });
+      } else {
+        timer = setTimeout(warm, 800);
+      }
+    };
+    if (document.readyState === "complete") schedule();
+    else window.addEventListener("load", schedule, { once: true });
+    onCleanup(() => {
+      window.removeEventListener("load", schedule);
+      if (idle !== undefined) cancelIdleCallback(idle);
+      if (timer !== undefined) clearTimeout(timer);
+    });
   });
   const region = createMemo(() =>
     regions().find((r) => r.state === target().state),
