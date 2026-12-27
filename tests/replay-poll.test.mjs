@@ -118,4 +118,18 @@ test("compact replay response omits static pins/series and is much smaller", asy
   const fullSize = Buffer.byteLength(JSON.stringify(full));
   const compactSize = Buffer.byteLength(JSON.stringify(compact));
   expect(compactSize).toBeLessThan(fullSize / 2);
+
+  const unchangedRes = await GET({
+    url: new URL(
+      "http://test/live.json?replay&current=1&since=" +
+        encodeURIComponent(full.freshness.updatedAt),
+    ),
+  });
+  const unchanged = await unchangedRes.json();
+  expect(unchanged.changed).toBe(false);
+  expect(unchanged.all).toBeUndefined();
+  expect(unchanged.freshness).toEqual(full.freshness);
+  expect(Buffer.byteLength(JSON.stringify(unchanged))).toBeLessThan(
+    compactSize / 2,
+  );
 });
