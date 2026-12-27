@@ -1,23 +1,51 @@
-import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
-import timezone from "dayjs/plugin/timezone";
-
+import { dateTimeFormat } from "../lib/intl-cache";
 import type { TrendSlot } from "@/lib/fetchData";
 
-dayjs.extend(utc);
-dayjs.extend(timezone);
-
 export type TrendInsight = "below average" | "around average" | "above average";
+
+function utcInstant(value: string) {
+  return new Date(value.includes("T") ? value : value.replace(" ", "T"));
+}
+
+export function zoneSlotTime(
+  timeZone: string,
+  instant: Date | number = Date.now(),
+) {
+  const parts = dateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(instant));
+  const hour = parts.find((part) => part.type === "hour")?.value ?? "00";
+  const minute = Number(
+    parts.find((part) => part.type === "minute")?.value ?? "0",
+  );
+  const rounded = Math.floor(minute / 15) * 15;
+  return `${hour}:${String(rounded).padStart(2, "0")}`;
+}
+
+export function utcClockLabel(value: string) {
+  return dateTimeFormat("en-AU", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "UTC",
+  }).format(utcInstant(value));
+}
+
+export function utcSlotKey(value: string) {
+  const wall = utcInstant(value);
+  const minute = Math.floor(wall.getUTCMinutes() / 15) * 15;
+  return `${String(wall.getUTCHours()).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
 
 export const getCurrentTrendSlot = (
   trendData: TrendSlot[],
   gymTimezone: string,
-  referenceTime = dayjs(),
+  referenceTime: Date | number = Date.now(),
 ) => {
-  const nowInGymTz = referenceTime.tz(gymTimezone);
-  const roundedMinutes = Math.floor(nowInGymTz.minute() / 15) * 15;
-  const slotTime = `${nowInGymTz.format("HH")}:${String(roundedMinutes).padStart(2, "0")}`;
-
+  const slotTime = zoneSlotTime(gymTimezone, referenceTime);
   return trendData.find((slot) => slot.time === slotTime) ?? null;
 };
 
@@ -30,7 +58,7 @@ export const getTrendInsight = ({
   currentCount: number | null;
   trendData: TrendSlot[];
   gymTimezone: string;
-  referenceTime?: dayjs.Dayjs;
+  referenceTime?: Date | number;
 }): TrendInsight | null => {
   if (currentCount === null) {
     return null;

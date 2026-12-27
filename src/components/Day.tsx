@@ -1,10 +1,8 @@
-import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
-import timezonePlugin from "dayjs/plugin/timezone";
 import { createMemo } from "solid-js";
 import { Heart } from "lucide-solid";
 import type { Gym } from "../app/gyms/_types";
 import type { ChartReading, GymTrend, TrendSlot } from "../lib/fetchData";
+import { dateOnlyDayOfWeek, formatDateOnly } from "../lib/date-only";
 import { safeTimeZone } from "../lib/timezone";
 import {
   estimatedCapacity,
@@ -12,7 +10,12 @@ import {
   getTodayVerdict,
   type BestTimeVerdict as Verdict,
 } from "./best-time";
-import { getTrendInsight } from "./gym-detail-utils";
+import {
+  getTrendInsight,
+  utcClockLabel,
+  utcSlotKey,
+  zoneSlotTime,
+} from "./gym-detail-utils";
 import WeekPlanner, { type WeekDayOutlook } from "./WeekPlanner";
 import BestTimeVerdict from "./BestTimeVerdict";
 import Chart from "./Chart";
@@ -24,9 +27,6 @@ import {
   CardDescription,
   CardHeader,
 } from "./Card";
-dayjs.extend(utc);
-dayjs.extend(timezonePlugin);
-
 function Activity(
   props: Parameters<typeof Chart>[0] & { insight?: string | null },
 ) {
@@ -68,25 +68,25 @@ export default function Day(props: {
   has: (n: string) => boolean;
   toggle: (n: string) => void;
 }) {
-  const selectedDay = () => dayjs(props.selectedDateStr);
   const isToday = () => props.selectedDateStr === props.today;
   const isFuture = () => props.selectedDateStr > props.today;
   const trendData = createMemo<TrendSlot[]>(
     () =>
-      props.trendsAll.find((trend) => trend.dayOfWeek === selectedDay().day())
-        ?.slots ?? [],
+      props.trendsAll.find(
+        (trend) =>
+          trend.dayOfWeek === dateOnlyDayOfWeek(props.selectedDateStr),
+      )?.slots ?? [],
   );
 
   const currentCount = () => props.liveSnapshot.count;
   const currentPercentage = () => props.liveSnapshot.percentage;
   const capacity = createMemo(() => estimatedCapacity(props.liveSnapshot.areaSize));
-  const nowInGymTz = createMemo(() =>
-    dayjs(props.snapshotTime).tz(safeTimeZone(props.liveSnapshot.timezone)),
+  const nowSlotTime = createMemo(() =>
+    zoneSlotTime(
+      safeTimeZone(props.liveSnapshot.timezone),
+      props.snapshotTime,
+    ),
   );
-  const nowSlotTime = createMemo(() => {
-    const now = nowInGymTz();
-    return `${now.format("HH")}:${String(Math.floor(now.minute() / 15) * 15).padStart(2, "0")}`;
-  });
 
   const trendInsight = createMemo(() =>
     isToday()
@@ -94,7 +94,7 @@ export default function Day(props: {
           currentCount: currentCount(),
           trendData: trendData(),
           gymTimezone: safeTimeZone(props.liveSnapshot.timezone),
-          referenceTime: nowInGymTz(),
+          referenceTime: props.snapshotTime,
         })
       : null,
   );
@@ -119,21 +119,18 @@ export default function Day(props: {
       : null,
   );
   const peakTimeLabel = createMemo(() =>
-    peakSample() ? dayjs.utc(peakSample()!.created).format("h:mm a") : null,
+    peakSample() ? utcClockLabel(peakSample()!.created) : null,
   );
   const coveragePercent = createMemo(() => {
-    const slotKey = (value: string) => {
-      const wall = dayjs.utc(value);
-      const minute = Math.floor(wall.minute() / 15) * 15;
-      return `${wall.format("HH")}:${String(minute).padStart(2, "0")}`;
-    };
     const coveredSlots = new Set(
-      recordedSamples().map((item) => slotKey(item.created)),
+      recordedSamples().map((item) => utcSlotKey(item.created)),
     ).size;
     return Math.round((coveredSlots / 96) * 100);
   });
 
-  const weekdayName = createMemo(() => selectedDay().format("dddd"));
+  const weekdayName = createMemo(() =>
+    formatDateOnly(props.selectedDateStr, "weekdayLong"),
+  );
   const verdict = createMemo<Verdict>(() => {
     if (isToday()) {
       return getTodayVerdict({
@@ -158,7 +155,7 @@ export default function Day(props: {
     return {
       headline: peakSample()
         ? `Peak ${peakSample()!.count.toLocaleString("en-AU")} at ${peakTimeLabel()}`
-        : `No readings recorded for ${selectedDay().format("MMM D")}`,
+        : `No readings recorded for ${formatDateOnly(props.selectedDateStr, "monthDay")}`,
       detail:
         [
           dayAverage() !== null
@@ -176,7 +173,7 @@ export default function Day(props: {
   });
 
   const selectedDayLabel = () =>
-    dayjs(`${props.selectedDateStr}T00:00:00`).format("MMM D");
+    formatDateOnly(props.selectedDateStr, "monthDay");
   const chartDescription = () =>
     isToday()
       ? `Today compared with a typical ${weekdayName()}`
