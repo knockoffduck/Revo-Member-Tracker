@@ -1,6 +1,6 @@
 import { createSignal, For, Show, createMemo } from "solid-js";
 import { AlertCircle, ArrowRight, Loader2, Lock, LogOut, Save, Trash2, User, UserCircle } from "lucide-solid";
-import { Button, Input, Label } from "./ui";
+import { AuthButton as Button, AuthInput as Input, AuthLabel as Label } from "./auth-controls";
 import { toast } from "./Toaster";
 
 const fieldClass =
@@ -105,7 +105,7 @@ export function SignInForm(props: { next?: string }) {
               <span>{error()}</span>
             </p>
           </Show>
-          <Button type="submit" class="h-11 w-full" disabled={pending()}>
+          <Button type="submit" size="lg" class="w-full" disabled={pending()}>
             {pending() ? (
               <Loader2 class="h-5 w-5 animate-spin" />
             ) : (
@@ -209,7 +209,7 @@ export function SignUpForm(props: { next?: string }) {
               <span>{error()}</span>
             </p>
           </Show>
-          <Button type="submit" class="h-11 w-full" disabled={pending()}>
+          <Button type="submit" size="lg" class="w-full" disabled={pending()}>
             {pending() ? <Loader2 class="h-5 w-5 animate-spin" /> : <>Create Account <ArrowRight class="h-4 w-4" /></>}
           </Button>
         </form>
@@ -383,11 +383,11 @@ export function AccountContent(props: { user: { id: string; email: string; name:
               <div class="space-y-4 p-6 pt-0">
                 <div class="space-y-2">
                   <Label for="current-password">Current Password</Label>
-                  <Input id="current-password" name="currentPassword" type="password" required class="max-w-md bg-background/50" />
+                  <Input id="current-password" name="currentPassword" type="password" required />
                 </div>
                 <div class="space-y-2">
                   <Label for="new-password">New Password</Label>
-                  <Input id="new-password" name="newPassword" type="password" required class="max-w-md bg-background/50" />
+                  <Input id="new-password" name="newPassword" type="password" required />
                 </div>
               </div>
               <div class="flex items-center border-t border-border/40 bg-muted/20 px-6 py-4">
