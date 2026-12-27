@@ -31,8 +31,6 @@ Astro.response.headers.set(
 if (!hasSessionCookie) Astro.response.headers.set("Vary", "Cookie");
 const detail = /^\/gyms\/[^/]+\/?$/.test(Astro.url.pathname);
 const needsToaster =
-  Astro.url.pathname === "/account" ||
-  Astro.url.pathname.startsWith("/account/") ||
   Astro.url.pathname === "/admin" ||
   Astro.url.pathname.startsWith("/admin/");
 let profile: { name: string; email: string; isAdmin?: boolean } | undefined;

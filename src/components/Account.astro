@@ -1,0 +1,347 @@
+---
+import {
+  AlertCircle,
+  Loader2,
+  Lock,
+  LogOut,
+  Save,
+  Trash2,
+  User,
+} from "lucide-solid";
+
+interface Props {
+  email: string;
+}
+
+const { email } = Astro.props as Props;
+const emailValue = email.replace("@revo.local", "");
+const buttonBase =
+  "inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-md font-medium transition-colors disabled:pointer-events-none disabled:opacity-50";
+const buttonDefault = `${buttonBase} bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2 text-sm`;
+const buttonOutline = `${buttonBase} border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2 text-sm`;
+const buttonDestructive = `${buttonBase} bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90 h-9 px-4 py-2 text-sm`;
+const inputClass =
+  "flex h-9 w-full max-w-md rounded-md border border-input bg-background/50 px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+const labelClass = "text-sm font-medium leading-none";
+---
+
+<div
+  class="flex min-h-[calc(100vh-160px)] w-full justify-center px-4 py-8 md:py-10"
+  data-account
+>
+  <div class="w-full max-w-4xl space-y-8">
+    <div class="flex items-center justify-between border-b border-border/40 pb-6">
+      <div>
+        <h1 class="text-4xl font-bold tracking-tight">My account</h1>
+        <p class="mt-1 text-muted-foreground">Manage your account settings and preferences.</p>
+      </div>
+      <button type="button" data-account-signout class={buttonOutline}>
+        <LogOut class="h-4 w-4" /> Sign Out
+      </button>
+    </div>
+
+    <div class="grid gap-8 md:grid-cols-[1fr_2fr]">
+      <div class="space-y-2">
+        <h2 class="flex items-center gap-2 text-lg font-semibold">
+          <User class="h-4 w-4" /> Profile Information
+        </h2>
+        <p class="text-sm text-muted-foreground">Update your account identifier (email or username).</p>
+        <a href="/account/gympreferences" class="text-sm text-primary underline underline-offset-4">
+          Gym preferences
+        </a>
+      </div>
+      <div class="rounded-xl border bg-card shadow-sm">
+        <form data-account-email-form>
+          <div class="flex flex-col space-y-1.5 p-6">
+            <div class="font-semibold leading-none tracking-tight">Contact Info</div>
+            <div class="text-sm text-muted-foreground">This will be used for signing in.</div>
+          </div>
+          <div class="space-y-2 p-6 pt-0">
+            <label for="account-email" class={labelClass}>Email or Username</label>
+            <input
+              id="account-email"
+              data-account-email
+              value={emailValue}
+              required
+              class="flex h-9 w-full max-w-md rounded-md border border-input bg-background/50 px-3 py-1 text-sm shadow-sm"
+            />
+          </div>
+          <div class="flex items-center border-t border-border/40 bg-muted/20 px-6 py-4">
+            <button type="submit" data-account-email-submit class={buttonDefault}>
+              <span data-account-email-idle class="contents"><Save class="h-4 w-4" /></span>
+              <span data-account-email-spinner class="hidden"><Loader2 class="h-4 w-4 animate-spin" /></span>
+              Save Changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="grid gap-8 border-t border-border/40 pt-8 md:grid-cols-[1fr_2fr]">
+      <div class="space-y-2">
+        <h2 class="flex items-center gap-2 text-lg font-semibold">
+          <Lock class="h-4 w-4" /> Security
+        </h2>
+        <p class="text-sm text-muted-foreground">Ensure your account is secure by using a strong password.</p>
+      </div>
+      <div class="rounded-xl border bg-card shadow-sm">
+        <form data-account-password-form>
+          <div class="flex flex-col space-y-1.5 p-6">
+            <div class="font-semibold leading-none tracking-tight">Change Password</div>
+            <div class="text-sm text-muted-foreground">Update your password associated with this account.</div>
+          </div>
+          <div class="space-y-4 p-6 pt-0">
+            <div class="space-y-2">
+              <label for="current-password" class={labelClass}>Current Password</label>
+              <input
+                id="current-password"
+                name="currentPassword"
+                type="password"
+                required
+                class={inputClass}
+              />
+            </div>
+            <div class="space-y-2">
+              <label for="new-password" class={labelClass}>New Password</label>
+              <input
+                id="new-password"
+                name="newPassword"
+                type="password"
+                required
+                class={inputClass}
+              />
+            </div>
+          </div>
+          <div class="flex items-center border-t border-border/40 bg-muted/20 px-6 py-4">
+            <button type="submit" data-account-password-submit class={buttonDefault}>
+              <span data-account-password-idle class="contents"><Save class="h-4 w-4" /></span>
+              <span data-account-password-spinner class="hidden"><Loader2 class="h-4 w-4 animate-spin" /></span>
+              Update Password
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="grid gap-8 border-t border-border/40 pt-8 md:grid-cols-[1fr_2fr]">
+      <div class="space-y-2">
+        <h2 class="flex items-center gap-2 text-lg font-semibold text-destructive">
+          <AlertCircle class="h-4 w-4" /> Danger Zone
+        </h2>
+        <p class="text-sm text-muted-foreground">Irreversible actions for your account.</p>
+      </div>
+      <div class="overflow-hidden rounded-xl border border-destructive/30 bg-destructive/5 shadow-sm">
+        <div class="flex flex-col space-y-1.5 p-6">
+          <div class="font-semibold leading-none tracking-tight text-destructive">Delete Account</div>
+          <div class="text-sm text-destructive/80">
+            Permanently delete your account and all of your content.
+          </div>
+        </div>
+        <div class="p-6 pt-0">
+          <p class="text-sm text-muted-foreground">This action is not reversible. Please be certain.</p>
+        </div>
+        <div class="flex items-center gap-3 border-t border-destructive/20 bg-destructive/10 px-6 py-4">
+          <button type="button" data-account-delete-start class={buttonDestructive}>
+            <Trash2 class="h-4 w-4" /> Delete Account
+          </button>
+          <span data-account-delete-confirm class="hidden text-sm font-medium text-destructive">
+            Are you sure?
+          </span>
+          <button
+            type="button"
+            data-account-delete-submit
+            class={`${buttonDestructive} hidden`}
+            disabled
+          >
+            <span data-account-delete-idle class="contents"><Trash2 class="h-4 w-4" /></span>
+            <span data-account-delete-spinner class="hidden"><Loader2 class="h-4 w-4 animate-spin" /></span>
+            Yes, delete
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div
+    data-account-toasts
+    class="fixed top-4 right-4 z-[2000] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2"
+  ></div>
+</div>
+
+<script>
+  import { showToast } from "../scripts/toast";
+
+  const root = document.querySelector<HTMLElement>("[data-account]");
+  const toasts = root?.querySelector<HTMLElement>("[data-account-toasts]");
+
+  if (root && toasts) {
+    const setBusy = (
+      button: HTMLButtonElement | null,
+      idle: Element | null,
+      spinner: Element | null,
+      busy: boolean,
+    ) => {
+      if (button) button.disabled = busy;
+      idle?.classList.toggle("hidden", busy);
+      idle?.classList.toggle("contents", !busy);
+      spinner?.classList.toggle("hidden", !busy);
+      spinner?.classList.toggle("contents", busy);
+    };
+
+    const emailForm = root.querySelector<HTMLFormElement>("[data-account-email-form]");
+    const emailInput = root.querySelector<HTMLInputElement>("[data-account-email]");
+    const emailButton = root.querySelector<HTMLButtonElement>("[data-account-email-submit]");
+    const emailIdle = root.querySelector("[data-account-email-idle]");
+    const emailSpinner = root.querySelector("[data-account-email-spinner]");
+
+    emailForm?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!emailInput) return;
+      setBusy(emailButton, emailIdle, emailSpinner, true);
+      try {
+        const response = await fetch("/api/account/email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: emailInput.value }),
+          signal: AbortSignal.timeout(15000),
+        });
+        const json = (await response.json().catch(() => ({}))) as {
+          success?: boolean;
+          message?: string;
+        };
+        if (response.ok && json.success) {
+          showToast(toasts, "default", "Success", json.message);
+          emailInput.value = emailInput.value.trim();
+        } else {
+          showToast(
+            toasts,
+            "destructive",
+            "Error",
+            json.message || "Failed to update email",
+          );
+        }
+      } catch (error) {
+        showToast(
+          toasts,
+          "destructive",
+          "Error",
+          error instanceof Error ? error.message : "Failed to update email",
+        );
+      } finally {
+        setBusy(emailButton, emailIdle, emailSpinner, false);
+      }
+    });
+
+    const passwordForm = root.querySelector<HTMLFormElement>("[data-account-password-form]");
+    const passwordButton = root.querySelector<HTMLButtonElement>("[data-account-password-submit]");
+    const passwordIdle = root.querySelector("[data-account-password-idle]");
+    const passwordSpinner = root.querySelector("[data-account-password-spinner]");
+
+    passwordForm?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget as HTMLFormElement;
+      const data = Object.fromEntries(new FormData(form).entries());
+      setBusy(passwordButton, passwordIdle, passwordSpinner, true);
+      try {
+        const response = await fetch("/api/account/password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+          signal: AbortSignal.timeout(15000),
+        });
+        const json = (await response.json().catch(() => ({}))) as {
+          success?: boolean;
+          message?: string;
+        };
+        if (response.ok && json.success) {
+          showToast(toasts, "default", "Success", json.message);
+          form.reset();
+        } else {
+          const message = json.message || "Failed to update password";
+          showToast(toasts, "destructive", "Error", message);
+          if (/fresh|session/i.test(message)) {
+            location.assign("/auth/sign-in?next=/account");
+          }
+        }
+      } catch (error) {
+        showToast(
+          toasts,
+          "destructive",
+          "Error",
+          error instanceof Error ? error.message : "Failed to update password",
+        );
+      } finally {
+        setBusy(passwordButton, passwordIdle, passwordSpinner, false);
+      }
+    });
+
+    const deleteStart = root.querySelector<HTMLButtonElement>("[data-account-delete-start]");
+    const deleteConfirm = root.querySelector<HTMLElement>("[data-account-delete-confirm]");
+    const deleteSubmit = root.querySelector<HTMLButtonElement>("[data-account-delete-submit]");
+    const deleteIdle = root.querySelector("[data-account-delete-idle]");
+    const deleteSpinner = root.querySelector("[data-account-delete-spinner]");
+
+    deleteStart?.addEventListener("click", () => {
+      deleteStart.classList.add("hidden");
+      deleteConfirm?.classList.remove("hidden");
+      deleteSubmit?.classList.remove("hidden");
+      if (deleteSubmit) deleteSubmit.disabled = false;
+    });
+
+    deleteSubmit?.addEventListener("click", async () => {
+      if (deleteSubmit.disabled) return;
+      setBusy(deleteSubmit, deleteIdle, deleteSpinner, true);
+      try {
+        const response = await fetch("/api/auth/delete-user", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok) {
+          const json = (await response.json().catch(() => ({}))) as { message?: string };
+          const message = json.message || "Failed to delete account";
+          showToast(toasts, "destructive", "Error", message);
+          if (/fresh|session/i.test(message)) {
+            location.assign("/auth/sign-in?next=/account");
+          }
+          return;
+        }
+        showToast(toasts, "default", "Success", "Account deleted successfully");
+        location.assign("/");
+      } catch (error) {
+        showToast(
+          toasts,
+          "destructive",
+          "Error",
+          error instanceof Error ? error.message : "Failed to delete account",
+        );
+      } finally {
+        setBusy(deleteSubmit, deleteIdle, deleteSpinner, false);
+      }
+    });
+
+    const signOut = root.querySelector<HTMLButtonElement>("[data-account-signout]");
+    signOut?.addEventListener("click", async () => {
+      try {
+        const response = await fetch("/api/auth/sign-out", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok) {
+          showToast(toasts, "destructive", "Error", "Failed to sign out");
+          return;
+        }
+        location.assign("/auth/sign-in");
+      } catch (error) {
+        showToast(
+          toasts,
+          "destructive",
+          "Error",
+          error instanceof Error ? error.message : "Failed to sign out",
+        );
+      }
+    });
+  }
+</script>

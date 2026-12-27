@@ -1,0 +1,121 @@
+---
+import { Loader2 } from "lucide-solid";
+
+interface Props {
+  gyms: { name: string; state: string }[];
+  initial: string[];
+}
+
+const { gyms, initial } = Astro.props as Props;
+const selected = new Set(initial);
+const groups = new Map<string, { name: string; state: string }[]>();
+for (const gym of gyms) {
+  const list = groups.get(gym.state) ?? [];
+  list.push(gym);
+  groups.set(gym.state, list);
+}
+const grouped = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+const stateNames: Record<string, string> = {
+  WA: "Western Australia",
+  VIC: "Victoria",
+  NSW: "New South Wales",
+  SA: "South Australia",
+  QLD: "Queensland",
+};
+const buttonClass =
+  "inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-md font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2 text-sm";
+---
+
+<div class="flex w-full justify-center px-4 pt-6 sm:px-8" data-gym-preferences>
+  <div class="w-full max-w-4xl rounded-xl border bg-card text-card-foreground shadow">
+    <div class="flex flex-col space-y-1.5 p-6">
+      <div class="text-2xl font-semibold leading-none tracking-tight">Gym Preferences</div>
+      <div class="text-sm text-muted-foreground">Select the gyms you would like to be displayed</div>
+    </div>
+    <form data-gym-preferences-form class="space-y-8 p-6 pt-0">
+      {
+        grouped.map(([state, stateGyms]) => (
+          <fieldset class="space-y-3">
+            <legend class="text-lg font-semibold">{stateNames[state] ?? state}</legend>
+            <div class="grid gap-2 sm:grid-cols-2">
+              {stateGyms.map((gym) => (
+                <label class="flex items-center gap-2 text-sm font-normal">
+                  <input
+                    type="checkbox"
+                    name="gym"
+                    value={gym.name}
+                    class="h-4 w-4 rounded border-input"
+                    checked={selected.has(gym.name)}
+                  />
+                  {gym.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ))
+      }
+      <button type="submit" data-gym-preferences-submit class={buttonClass}>
+        <Loader2 data-gym-preferences-spinner class="hidden h-4 w-4 animate-spin" />
+        Submit
+      </button>
+    </form>
+  </div>
+  <div
+    data-gym-preferences-toasts
+    class="fixed top-4 right-4 z-[2000] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2"
+  ></div>
+</div>
+
+<script>
+  import { showToast } from "../scripts/toast";
+
+  const root = document.querySelector<HTMLElement>("[data-gym-preferences]");
+  const form = root?.querySelector<HTMLFormElement>("[data-gym-preferences-form]");
+  const button = root?.querySelector<HTMLButtonElement>("[data-gym-preferences-submit]");
+  const spinner = root?.querySelector<SVGElement>("[data-gym-preferences-spinner]");
+  const toasts = root?.querySelector<HTMLElement>("[data-gym-preferences-toasts]");
+
+  if (root && form && button && spinner && toasts) {
+    let pending = false;
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (pending) return;
+      pending = true;
+      button.disabled = true;
+      spinner.classList.remove("hidden");
+      const names = [
+        ...form.querySelectorAll<HTMLInputElement>('input[name="gym"]:checked'),
+      ].map((input) => input.value);
+      try {
+        const response = await fetch("/api/account/gym-preferences", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(names),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok) {
+          showToast(toasts, "destructive", "Error", "Failed to save gym preferences");
+          return;
+        }
+        showToast(
+          toasts,
+          "default",
+          "Preferences saved",
+          `${names.length} gym(s) selected`,
+        );
+      } catch (error) {
+        showToast(
+          toasts,
+          "destructive",
+          "Error",
+          error instanceof Error ? error.message : "Failed to save gym preferences",
+        );
+      } finally {
+        pending = false;
+        button.disabled = false;
+        spinner.classList.add("hidden");
+      }
+    });
+  }
+</script>
