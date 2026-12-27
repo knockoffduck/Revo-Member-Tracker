@@ -1,0 +1,169 @@
+---
+import { ArrowUpRight, CheckCircle2 } from "lucide-solid";
+
+interface Props {
+  initialStatus?: "idle" | "sent" | "error";
+}
+const { initialStatus = "idle" } = Astro.props as Props;
+const SUPPORT_EMAIL = "support@revotracker.dvcklab.com";
+const inputStyles =
+  "w-full rounded-xl border border-border/50 bg-background/50 px-4 py-3 text-base text-foreground shadow-sm backdrop-blur-sm transition-all duration-300 placeholder:text-muted-foreground focus:border-primary/50 focus:bg-background/80 focus:outline-none focus:ring-4 focus:ring-primary/10 disabled:opacity-60";
+const initialError =
+  initialStatus === "error"
+    ? `We could not send your message. Please email ${SUPPORT_EMAIL}.`
+    : "";
+---
+
+<div data-support data-initial-status={initialStatus}>
+  <div
+    data-support-success
+    tabindex="-1"
+    class="flex h-full flex-col justify-center rounded-[22px] bg-background/50 p-8 focus:outline-none sm:p-10"
+    hidden={initialStatus !== "sent"}
+  >
+    <div class="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+      <CheckCircle2 class="h-6 w-6" />
+    </div>
+    <h3 class="mb-3 text-2xl font-semibold tracking-tight">Message sent</h3>
+    <p class="mb-8 leading-relaxed text-muted-foreground">
+      Thanks, it landed. You'll get a reply from a real person, usually within a day. If it's urgent, email{" "}
+      <a class="text-primary hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+    </p>
+    <button
+      type="button"
+      data-support-reset
+      class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border/50 bg-background/50 px-8 py-3.5 text-sm font-medium transition-all hover:bg-background sm:w-auto"
+    >
+      Send another message
+    </button>
+  </div>
+
+  <form
+    data-support-form
+    method="post"
+    action="/api/support"
+    class="flex h-full flex-col rounded-[22px] bg-background/50 p-8 sm:p-10"
+    hidden={initialStatus === "sent"}
+  >
+    <div class="hidden" aria-hidden="true">
+      <label for="_honey">Leave this field empty</label>
+      <input type="text" id="_honey" name="_honey" tabindex="-1" autocomplete="off" />
+    </div>
+    <div class="mb-8">
+      <h3 class="mb-2 text-2xl font-semibold tracking-tight">Send a message</h3>
+      <p class="text-sm text-muted-foreground">
+        Goes straight to the person who builds this, no ticket queue in between.
+      </p>
+    </div>
+    <div class="mb-6 grid gap-6 sm:grid-cols-2">
+      <label class="group flex flex-col gap-2">
+        <span class="text-sm font-medium text-foreground/80">Name</span>
+        <input type="text" name="name" autocomplete="name" maxlength="100" placeholder="John Doe" required class={inputStyles} />
+      </label>
+      <label class="group flex flex-col gap-2">
+        <span class="text-sm font-medium text-foreground/80">Email</span>
+        <input type="email" name="email" autocomplete="email" maxlength="254" placeholder="john@example.com" required class={inputStyles} />
+      </label>
+    </div>
+    <label class="group mb-6 flex flex-col gap-2">
+      <span class="text-sm font-medium text-foreground/80">Subject</span>
+      <input type="text" name="subject" maxlength="200" placeholder="What can I help you with?" required class={inputStyles} />
+    </label>
+    <label class="group mb-8 flex flex-grow flex-col gap-2">
+      <span class="text-sm font-medium text-foreground/80">Message</span>
+      <textarea name="message" maxlength="5000" placeholder="Describe your issue in detail..." required class={`${inputStyles} min-h-[160px] flex-grow resize-y`}></textarea>
+    </label>
+    <p
+      data-support-status
+      role="status"
+      aria-live="polite"
+      class={`mb-4 text-sm ${initialStatus === "error" ? "text-destructive" : "text-muted-foreground"}`}
+    >
+      {initialError}
+    </p>
+    <div class="mt-auto flex flex-col-reverse items-center justify-between gap-6 border-t border-border/50 pt-6 sm:flex-row">
+      <a href="/gyms" class="text-sm text-muted-foreground transition-colors hover:text-foreground">
+        ← Back to tracker
+      </a>
+      <button
+        type="submit"
+        class="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-foreground px-8 py-3.5 text-sm font-medium text-background transition-all hover:scale-[1.02] hover:bg-primary hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+      >
+        <span class="relative z-10 flex items-center gap-2">
+          <span data-support-submit-label>Send Message</span>
+          <ArrowUpRight class="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+        </span>
+      </button>
+    </div>
+  </form>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>("[data-support]");
+  const form = root?.querySelector<HTMLFormElement>("[data-support-form]");
+  const success = root?.querySelector<HTMLElement>("[data-support-success]");
+  const status = root?.querySelector<HTMLElement>("[data-support-status]");
+  const label = root?.querySelector<HTMLElement>("[data-support-submit-label]");
+  const reset = root?.querySelector<HTMLButtonElement>("[data-support-reset]");
+
+  if (root && form && success && status && label) {
+    const controls = [
+      ...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement>(
+        "input[name]:not([name='_honey']), textarea[name], button[type='submit']",
+      ),
+    ];
+    let sending = false;
+
+    const setMessage = (text: string, error = false) => {
+      status.textContent = text;
+      status.classList.toggle("text-destructive", error);
+      status.classList.toggle("text-muted-foreground", !error);
+    };
+
+    const setSending = (value: boolean) => {
+      sending = value;
+      for (const control of controls) control.disabled = value;
+      label.textContent = value ? "Sending…" : "Send Message";
+    };
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (sending) return;
+      const body = Object.fromEntries(new FormData(form).entries());
+      setSending(true);
+      setMessage("");
+      try {
+        const response = await fetch("/api/support", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          success?: boolean;
+          error?: string;
+        };
+        if (!response.ok || !data.success) {
+          throw new Error(data.error ?? "Something went wrong. Please try again.");
+        }
+        form.reset();
+        setSending(false);
+        form.hidden = true;
+        success.hidden = false;
+        success.focus();
+      } catch (err) {
+        setSending(false);
+        setMessage(
+          err instanceof Error ? err.message : "Something went wrong. Please try again.",
+          true,
+        );
+      }
+    });
+
+    reset?.addEventListener("click", () => {
+      success.hidden = true;
+      form.hidden = false;
+      setMessage("");
+      form.querySelector<HTMLInputElement>("input[name='name']")?.focus();
+    });
+  }
+</script>
