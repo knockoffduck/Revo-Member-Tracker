@@ -41,6 +41,7 @@ export default function StateOverview(props: {
   pick: (id: string) => void;
   hour: number | null;
   onShowStreets: () => void;
+  onPrefetchStreets?: () => void;
 }) {
   let node!: HTMLDivElement;
   const [size, setSize] = createSignal({ width: 760, height: 606 });
@@ -408,6 +409,9 @@ export default function StateOverview(props: {
             type="button"
             aria-label="Show street map"
             title="Show street map"
+            onPointerEnter={props.onPrefetchStreets}
+            onFocus={props.onPrefetchStreets}
+            onPointerDown={props.onPrefetchStreets}
             onClick={() => props.onShowStreets()}
           >
             <MapIcon size={18} />

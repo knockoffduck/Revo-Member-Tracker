@@ -284,6 +284,19 @@ export default function Replay(initial: {
                       onShowStreets={() =>
                         setStreetState(region()?.state ?? null)
                       }
+                      onPrefetchStreets={() => {
+                        if (
+                          (
+                            navigator as Navigator & {
+                              connection?: { saveData?: boolean };
+                            }
+                          ).connection?.saveData
+                        )
+                          return;
+                        void import("./AustraliaMap")
+                          .then(() => import("./street-map"))
+                          .catch(() => {});
+                      }}
                     />
                   </Suspense>
                 )
