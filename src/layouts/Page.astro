@@ -33,7 +33,6 @@ const detail = /^\/gyms\/[^/]+\/?$/.test(Astro.url.pathname);
 const needsToaster =
   Astro.url.pathname === "/account" ||
   Astro.url.pathname.startsWith("/account/") ||
-  Astro.url.pathname.startsWith("/auth/") ||
   Astro.url.pathname === "/admin" ||
   Astro.url.pathname.startsWith("/admin/");
 let profile: { name: string; email: string; isAdmin?: boolean } | undefined;
