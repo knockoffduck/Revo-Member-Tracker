@@ -1,6 +1,6 @@
 ---
 import Page from "../../layouts/Page.astro";
-import { SignUpForm } from "../../components/AuthForms";
+import AuthForm from "../../components/AuthForm.astro";
 const next = Astro.url.searchParams.get("next") ?? undefined;
 ---
 
@@ -10,5 +10,5 @@ const next = Astro.url.searchParams.get("next") ?? undefined;
   canonical="/auth/sign-up"
   noindex
 >
-  <SignUpForm client:load next={next} />
+  <AuthForm mode="sign-up" next={next} />
 </Page>
